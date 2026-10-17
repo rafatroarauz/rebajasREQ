@@ -24,6 +24,12 @@ Complementa a [asigREQ](../Front_Asig_REQ) (mismo stack y mismo patrón de login
 - La staging necesita la columna de agencia y el SP recibe la agencia como parámetro (`SP_RETIRO_PARAM_AGENCIA`; vacío si
   no lo recibe).
 
+## Formato del Excel
+`.xlsx`, primera hoja, títulos en la fila 1. Obligatorias (contra el staging de prueba): `CONTRATO`, `NUMERO_SERIE`, `TIPO`,
+`APLICA` y `AGENCIA` (en todas las filas). Opcionales: `IDPERIODO`, `CANAL`, `ESTADO_PRODUCTO`, `TIPO_MORA`, `SALDO`, `PAGO`,
+`FECHA_PAGO`, `Abono`, `Gestion_Agencia`, `OBS_FINAL`. El estado de la prueba en el servidor de REQ, las decisiones y lo
+pendiente están en [documentacion_proyectos.md](documentacion_proyectos.md).
+
 ## Puesta en marcha
 ```bash
 cp backend/.env.example backend/.env      # BD, STAGING_TABLA, SP_RETIRO, JWT_SECRET

@@ -92,6 +92,66 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
   pushes que expongan el correo real).
 - Destino: servidor **Windows Server** que aloja REQ, en carpeta propia (`C:\apps\briefingREQ`). No se toca código ni
   infraestructura de REQ. El `.env` vive solo en el servidor (nunca en git).
-- Pruebas contra la BD de REQ con login de REQ pero sobre objetos ficticios con nombres propios (`Briefing_Prueba_*`).
-  No ejecutar `003_prueba_local.sql` tal cual en esa BD (hace `DROP TABLE`). Los scripts 001/002/004 crean
-  `AppUsuarios`/`AppCargas` en la BD: confirmar antes de correrlos.
+- Pruebas contra la BD de REQ sobre objetos ficticios con nombres propios (`Briefing_Prueba_*`), con un login propio de
+  mínimo privilegio (`briefing_app`), no con `sa`. No ejecutar `003_prueba_local.sql` tal cual en esa BD (hace
+  `DROP TABLE`). Los scripts 001/002/004 crean `AppUsuarios`/`AppCargas` en la BD: confirmar antes de correrlos.
+- Git desde el servidor: el puerto 22 hacia GitHub está bloqueado, así que el remoto `origin` es **HTTPS** y el push
+  usa el Git Credential Manager de Windows (login de GitHub o token personal). El repo es privado.
+
+## Estado de la prueba en el servidor de REQ (2026-10-16)
+
+Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6, instancia por defecto; BD
+`Asignacion_Retiro_eq`). **Nada de REQ se modificó**: solo se crearon objetos nuevos.
+
+**App**: corre con `npm start` en `:8001` (aún **no** es servicio). `backend/.env` (solo en el servidor, fuera de git):
+`DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,
+`SP_RETIRO=dbo.sp_Briefing_Prueba`, `STAGING_COLUMNA_AGENCIA=AGENCIA`, `SP_RETIRO_PARAM_AGENCIA=@Agencia`,
+`APP_ENV=development`, `COOKIE_SECURE=false`, `FRONTEND_ORIGIN=http://localhost:8001`. Usuario de la app: `prueba`.
+
+**Scripts SQL** (los ejecuta un admin en SSMS; la app nunca crea objetos):
+
+| Script | Qué hace |
+|---|---|
+| `000_login_briefing_app.sql` | Login/usuario `briefing_app` con permisos mínimos. Se corre antes y **otra vez después** de crear los objetos (los GRANT se saltan lo que aún no existe). En el repo la clave es el placeholder `CAMBIA_ESTA_CLAVE`: se cambia al ejecutarlo, nunca se commitea. |
+| `001`, `002`, `004` | `dbo.AppUsuarios`, `dbo.AppCargas` (bitácora) y su columna `Agencia`. |
+| `003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
+| `005_prueba_remoto.sql` | `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
+| `006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
+
+**Permisos de `briefing_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `Briefing_Prueba_Staging`
+(SELECT/INSERT/DELETE) y EXECUTE en `sp_Briefing_Prueba`. A `Briefing_Prueba_Destino` no tiene acceso directo: lo escribe
+el SP por encadenamiento de propiedad. No tiene permisos sobre ningún objeto de REQ.
+
+**Destino real** (referencia, no se toca): `dbo.Tbl_Rebaja_Retiro_Equipos` — `Id` (identity), `CONTRATO`, `NUMERO_SERIE`,
+`TIPO` (NOT NULL), `ESTADO_PRODUCTO`, `TIPO_MORA`, `APLICA` (bit, NOT NULL), `PAGO` (bit), `FECHA_PAGO` (date),
+`Gestion_Agencia`, `AGENCIA` (NOT NULL), `OBS_FINAL`, `Fecha_Carga_UTC` y `LoteId` (con default), `ArchivoOrigen`,
+`FilaNumero`, `CargadoPorUsuario`, `saldo` (float). Las tablas `Briefing_Prueba_*` la imitan; el staging usa NVARCHAR
+para los campos bit/fecha/float y el SP hace la conversión.
+
+**Excel real de ejemplo** (`book1.xlsx`, 50 449 filas, una sola agencia `SMART LEGAL`, 3.9 MB): columnas `IDPERIODO`,
+`CANAL`, `CONTRATO`, `NUMERO_SERIE`, `TIPO`, `ESTADO_PRODUCTO`, `TIPO_MORA`, `SALDO`, `APLICA` (1/0), `PAGO` (1 o vacío),
+`FECHA_PAGO`, `Abono`, `Gestion_Agencia`, `AGENCIA`, `OBS_FINAL`. Se subió completo (50 449 filas, estado OK en
+`AppCargas`, con la agencia leída del Excel). La conversión de tipos hacia Destino se verificó con un archivo de 3 filas
+(`SI`/`NO` → bit, texto → fecha/float, `FilaNumero`, `LoteId`); falta revisar en Destino el resultado de la carga grande.
+
+**Decisiones tomadas** (2026-10-16, pedidas por el responsable):
+- La agencia sale de la columna `AGENCIA` del Excel, no del usuario; un archivo puede traer varias; cualquier usuario
+  carga cualquier agencia y el historial es común. `AppUsuarios.Agencia` quedó sin uso.
+- Se carga todo tal cual viene el Excel, incluidas `IDPERIODO`, `CANAL` y `Abono`.
+
+**Pendiente / a decidir**
+- `IDPERIODO`, `CANAL` y `Abono` no existen en `Tbl_Rebaja_Retiro_Equipos`: confirmar si se agregan al destino real o
+  si el SP real los descarta. El SP real de producción aún no está definido (`sp_Briefing_Prueba` es solo de prueba).
+- `LoteId` se genera por fila (default `NEWID()`); si el negocio espera un lote por carga, el SP real debe generar uno
+  por ejecución.
+- `TIPO_MORA` trae `#N/D` (1 406 filas) y `SALDO` va vacío en 11 406: el SP decide cómo tratarlos. El archivo mezcla 33
+  periodos (`IDPERIODO`) y la app no valida que sea uno solo.
+- Convertir en **servicio** (NSSM o tarea programada, un solo worker, puerto 8001), regla de firewall del 8001 si se
+  accede desde otros equipos (hoy no hay) y HTTPS con `APP_ENV=production` y `COOKIE_SECURE=true`.
+- Seguridad: ahora cualquier usuario puede escribir datos de cualquier agencia; evaluar si hace falta restringirlo.
+- Pasar de `briefing_app` de prueba a permisos sobre el SP/staging reales (solo EXECUTE y SELECT/INSERT/DELETE, nada más)
+  y rotar la contraseña del login al cerrar la prueba.
+- `npm audit` reporta vulnerabilidades en dependencias del front sin revisar.
+
+**Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba
+(`*.xlsx`) y `.claude/` (reporte regenerado por la herramienta de Claude Code).

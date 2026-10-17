@@ -13,7 +13,7 @@ const procs = [
   run('npm run dev:front'),
 ]
 
-console.log('\n  Demo: http://localhost:5174  (usuarios de prueba: demo/AgenciaA, demo2/AgenciaB)\n')
+console.log('\n  Demo: http://localhost:5174  (usuarios de prueba: demo, demo2; la agencia va en la columna AGENCIA del Excel)\n')
 
 const stop = () => procs.forEach((p) => p.pid && spawn(`taskkill /pid ${p.pid} /t /f`, { shell: true, stdio: 'ignore' }))
 procs.forEach((p) => p.on('exit', () => { stop(); process.exit() }))

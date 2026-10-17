@@ -7,7 +7,10 @@ Reglas de trabajo:
 - La agencia de cada fila sale de la columna `AGENCIA` del Excel (no del usuario) y la carga reemplaza solo las agencias del archivo.
 - «bajas» = insumo de Asignación; «rebajas» = lo que sube la agencia en Briefing (el front dice «rebajas»).
 - No tocar código ni infraestructura de REQ. Pruebas solo sobre objetos `Briefing_Prueba_*`; no correr `backend/sql/003_prueba_local.sql` tal cual en la BD de REQ (hace `DROP TABLE`).
-- `backend/.env` vive solo en el servidor; nunca commitearlo ni mostrar credenciales.
+- `backend/.env` vive solo en el servidor; nunca commitearlo ni mostrar credenciales. Los scripts SQL llevan solo placeholders (p. ej. `CAMBIA_ESTA_CLAVE`).
+- La app corre con el login `briefing_app` (mínimo privilegio), no con `sa`. Los scripts SQL los ejecuta un admin en SSMS: Claude muestra el SQL y espera el OK, no corre DDL por su cuenta.
+- Estado de la prueba en el servidor, decisiones y pendientes: sección «Estado de la prueba» de `documentacion_proyectos.md`.
+- Git: `origin` es HTTPS (el puerto 22 está bloqueado en el servidor); no usar `--force` ni `git add` de `.env`/`*.xlsx`.
 - Servidor: Windows Server, un solo worker de uvicorn, puerto 8001, carpeta `C:\apps\briefingREQ`.
 - Email de commit: noreply de GitHub (si no, GitHub rechaza el push).
 - Mantén actualizados `documentacion_proyectos.md` y `README.md` en la misma tarea cuando cambie arquitectura, flujo, formatos o terminología.

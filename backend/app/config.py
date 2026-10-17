@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     # Carga del resultado de retiro
     STAGING_TABLA: str  # se vacía y se llena en cada carga
     SP_RETIRO: str  # se ejecuta después de cargar la tabla
-    # Columna de la staging con la agencia dueña de cada fila (la pone el servidor, nunca el Excel)
+    # Columna de la staging con la agencia de cada fila: viene del Excel (obligatoria; un archivo puede traer varias)
     STAGING_COLUMNA_AGENCIA: str = "Agencia"
     # Parámetro del SP con la agencia a procesar; vacío = el SP no recibe parámetro
     SP_RETIRO_PARAM_AGENCIA: str = "@Agencia"
