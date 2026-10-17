@@ -13,3 +13,6 @@ graphify-out/
 *.xlsx
 *.log
 .vite/
+
+# Reporte regenerado por Claude Code en cada maquina
+.claude/
