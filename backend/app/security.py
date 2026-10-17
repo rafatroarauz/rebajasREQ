@@ -2,9 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 
-from . import repo
 from .config import settings
 
 COOKIE_NAME = "access_token"
@@ -59,11 +58,3 @@ def require_csrf_header(request: Request) -> None:
     """Los POST deben venir con X-Requested-With (un formulario de otro sitio no puede enviarlo)."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Solicitud no permitida")
-
-
-def get_agencia(username: str = Depends(get_current_user)) -> str:
-    """Agencia del usuario, leída de la BD en cada petición. Sin agencia no se puede cargar."""
-    agencia = repo.usuario_agencia(username)
-    if not agencia:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Tu usuario no tiene una agencia asignada")
-    return agencia

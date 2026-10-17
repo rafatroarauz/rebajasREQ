@@ -37,4 +37,4 @@ def logout(response: Response):
 
 @router.get("/me")
 def me(username: str = Depends(get_current_user)):
-    return {"username": username, "agencia": repo.usuario_agencia(username)}
+    return {"username": username}

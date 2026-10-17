@@ -1,6 +1,7 @@
 """Crea o actualiza un usuario de la app.
 
-Uso (desde backend/):  python -m scripts.create_user <usuario> [agencia]
+Uso (desde backend/):  python -m scripts.create_user <usuario>
+La agencia ya no se asigna al usuario: sale de la columna AGENCIA de cada Excel que se sube.
 """
 import getpass
 import sys
@@ -10,24 +11,23 @@ from app.security import hash_password
 
 
 def main():
-    if len(sys.argv) not in (2, 3):
-        sys.exit("Uso: python -m scripts.create_user <usuario> [agencia]")
+    if len(sys.argv) != 2:
+        sys.exit("Uso: python -m scripts.create_user <usuario>")
     username = sys.argv[1]
-    agencia = sys.argv[2] if len(sys.argv) == 3 else None
     password = getpass.getpass("Contraseña: ")
     if password != getpass.getpass("Repite la contraseña: "):
         sys.exit("Las contraseñas no coinciden")
 
     with get_connection() as conn:
         conn.cursor().execute(
-            "MERGE dbo.AppUsuarios AS t USING (SELECT ? AS Username, ? AS PasswordHash, ? AS Agencia) AS s "
+            "MERGE dbo.AppUsuarios AS t USING (SELECT ? AS Username, ? AS PasswordHash) AS s "
             "ON t.Username = s.Username "
-            "WHEN MATCHED THEN UPDATE SET PasswordHash = s.PasswordHash, Agencia = s.Agencia, Activo = 1 "
-            "WHEN NOT MATCHED THEN INSERT (Username, PasswordHash, Agencia) VALUES (s.Username, s.PasswordHash, s.Agencia);",
-            username, hash_password(password), agencia,
+            "WHEN MATCHED THEN UPDATE SET PasswordHash = s.PasswordHash, Activo = 1 "
+            "WHEN NOT MATCHED THEN INSERT (Username, PasswordHash) VALUES (s.Username, s.PasswordHash);",
+            username, hash_password(password),
         )
         conn.commit()
-    print(f"Usuario '{username}' guardado" + (f" (agencia {agencia})." if agencia else " (sin agencia: no podrá cargar)."))
+    print(f"Usuario '{username}' guardado.")
 
 
 if __name__ == "__main__":

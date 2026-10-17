@@ -46,14 +46,16 @@ Flujo:
 A las agencias se les envía un Excel con estas actualizaciones; ellas lo suben en formato **`.xlsx`** a Briefing, y la
 app actualiza directamente la base de datos de **Retiro de Equipos**.
 
-- Cada usuario pertenece a **una agencia** (`dbo.AppUsuarios.Agencia`); sin agencia no puede cargar. La agencia la fija el
-  servidor, nunca el Excel, y una agencia no ve lo de otra.
+- La agencia sale de la **columna `AGENCIA` del propio Excel** (obligatoria en todas las filas; un archivo puede traer
+  varias). Los usuarios ya no están ligados a una agencia: cualquiera puede cargar cualquier agencia y el historial es
+  común (decisión del 2026-10-16; `dbo.AppUsuarios.Agencia` quedó sin uso).
 - Al elegir el archivo se analiza (sin escribir nada): las columnas se emparejan por nombre (sin importar mayúsculas,
-  acentos ni espacios) y se muestran errores y advertencias.
-- Al confirmar, en una transacción se borran **solo las filas de esa agencia** en la tabla de staging
-  (`STAGING_TABLA`) y se insertan las nuevas; después se ejecuta el SP (`SP_RETIRO`, con la agencia como parámetro) que
-  actualiza la BD de Retiro de Equipos.
-- Cada carga queda en `dbo.AppCargas`. Si el SP falla, los datos quedan en staging y se puede **reintentar**.
+  acentos ni espacios) y se muestran errores, advertencias y las agencias del archivo.
+- Al confirmar, en una transacción se borran **solo las filas de las agencias del Excel** en la tabla de staging
+  (`STAGING_TABLA`) y se insertan las nuevas tal cual vienen; después se ejecuta el SP (`SP_RETIRO`, con la agencia como
+  parámetro) una vez por agencia, que actualiza la BD de Retiro de Equipos.
+- Cada carga queda en `dbo.AppCargas`. Si el SP falla, los datos quedan en staging y se puede **reintentar** (el SP se
+  vuelve a ejecutar por cada agencia presente en staging).
 - Una carga a la vez en todo el sistema (`409`) y un solo worker de uvicorn.
 - Tipos y reglas de negocio viven en el SP, no en la app.
 
@@ -67,11 +69,11 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
                                                          │ 2. Cobranza envía a cada agencia el Excel
                                                          │    con las rebajas/actualizaciones
                                                          ▼
-                                      Agencia sube el .xlsx en Briefing (su usuario)
+                                      Agencia sube el .xlsx en Briefing (la agencia va en el Excel)
                                                          │ 3. Vista previa → confirmar
                                                          ▼
-                                      Staging (solo filas de esa agencia)
-                                                         │ 4. EXEC SP_RETIRO @Agencia
+                                      Staging (reemplaza solo las agencias del Excel)
+                                                         │ 4. EXEC SP_RETIRO @Agencia (por agencia)
                                                          ▼
                                       BD de Retiro de Equipos actualizada
 ```
@@ -80,7 +82,7 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 2. El Excel se comparte manualmente con las agencias (único puente entre servidores).
 3. Cuando hay rebajas o actualizaciones, se envía a cada agencia su Excel.
 4. La agencia inicia sesión en **Briefing** y sube el `.xlsx`; revisa los avisos y confirma.
-5. Briefing reemplaza en staging las filas de esa agencia y ejecuta el SP.
+5. Briefing reemplaza en staging las filas de las agencias del Excel y ejecuta el SP por cada una.
 6. El SP actualiza la base de **Retiro de Equipos**; el resultado queda en la bitácora y, si falla, se reintenta.
 
 ## Repositorio y despliegue de Briefing

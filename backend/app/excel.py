@@ -64,10 +64,9 @@ def analizar(encabezados: list[str | None], columnas_staging: list[dict], column
     `columnas_staging`: dicts con name, nullable, identity, computed, default (de repo.columnas_staging).
     Devuelve el mapeo y la lista de errores/advertencias; `usadas` = [(índice en el Excel, columna staging)].
     """
-    # La agencia la pone el servidor desde el usuario: no se mapea ni se exige desde el Excel
+    # La agencia sale del propio Excel: es una columna más (obligatoria) y se carga tal cual viene
     clave_agencia = normalizar(columna_agencia)
-    cargables = {normalizar(c["name"]): c for c in columnas_staging
-                 if not (c["identity"] or c["computed"]) and normalizar(c["name"]) != clave_agencia}
+    cargables = {normalizar(c["name"]): c for c in columnas_staging if not (c["identity"] or c["computed"])}
     errores: list[str] = []
     advertencias: list[str] = []
     usadas: list[tuple[int, str]] = []
@@ -82,9 +81,6 @@ def analizar(encabezados: list[str | None], columnas_staging: list[dict], column
             errores.append(f"Hay dos columnas con el mismo título: «{vistos[clave]}» y «{enc}»")
             continue
         vistos[clave] = enc
-        if clave == clave_agencia:
-            advertencias.append(f"La columna «{enc}» no se usa: los datos se registran con tu agencia")
-            continue
         col = cargables.get(clave)
         mapeo.append({"excel": enc, "staging": col["name"] if col else None})
         if col:
@@ -93,9 +89,12 @@ def analizar(encabezados: list[str | None], columnas_staging: list[dict], column
     if not usadas:
         errores.append("No reconocemos las columnas de este Excel. Revisa que los títulos estén en la primera fila")
     usadas_set = {c for _, c in usadas}
+    if usadas and not any(normalizar(c) == clave_agencia for c in usadas_set):
+        errores.append(f"Falta la columna «{columna_agencia}»: indica a qué agencia pertenece cada fila")
     faltan = [c["name"] for c in cargables.values() if c["name"] not in usadas_set]
     obligatorias = [c["name"] for c in cargables.values()
-                    if c["name"] in faltan and not c["nullable"] and not c["default"]]
+                    if c["name"] in faltan and not c["nullable"] and not c["default"]
+                    and normalizar(c["name"]) != clave_agencia]  # la agencia ya tiene su propio error
     if obligatorias:
         errores.append("Faltan estas columnas en tu Excel: " + ", ".join(o.replace("_", " ") for o in obligatorias))
     ignoradas = [m["excel"] for m in mapeo if m["staging"] is None]
@@ -103,6 +102,21 @@ def analizar(encabezados: list[str | None], columnas_staging: list[dict], column
         advertencias.append("Estas columnas no se usarán: " + ", ".join(ignoradas))
 
     return {"usadas": usadas, "mapeo": mapeo, "errores": errores, "advertencias": advertencias}
+
+
+def agencias(filas: list[list], idx: int) -> tuple[dict[str, int], int]:
+    """Agencias distintas del Excel (sin distinguir mayúsculas; queda la primera grafía) con su n.º de filas,
+    y cuántas filas no traen agencia."""
+    cuenta: dict[str, list] = {}
+    vacias = 0
+    for f in filas:
+        v = f[idx]
+        if v is None:
+            vacias += 1
+            continue
+        nombre = str(v).strip()
+        cuenta.setdefault(nombre.casefold(), [nombre, 0])[1] += 1
+    return {n: c for n, c in cuenta.values()}, vacias
 
 
 def jsonable(v):

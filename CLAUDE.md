@@ -4,9 +4,43 @@ Lee primero @documentacion_proyectos.md (ecosistema Asignación + Briefing, fluj
 
 Reglas de trabajo:
 - Este repo es solo Briefing (FastAPI + pyodbc + openpyxl; React/TS con Vite). Se procesa `.xlsx`, nunca CSV.
+- La agencia de cada fila sale de la columna `AGENCIA` del Excel (no del usuario) y la carga reemplaza solo las agencias del archivo.
 - «bajas» = insumo de Asignación; «rebajas» = lo que sube la agencia en Briefing (el front dice «rebajas»).
 - No tocar código ni infraestructura de REQ. Pruebas solo sobre objetos `Briefing_Prueba_*`; no correr `backend/sql/003_prueba_local.sql` tal cual en la BD de REQ (hace `DROP TABLE`).
 - `backend/.env` vive solo en el servidor; nunca commitearlo ni mostrar credenciales.
 - Servidor: Windows Server, un solo worker de uvicorn, puerto 8001, carpeta `C:\apps\briefingREQ`.
 - Email de commit: noreply de GitHub (si no, GitHub rechaza el push).
 - Mantén actualizados `documentacion_proyectos.md` y `README.md` en la misma tarea cuando cambie arquitectura, flujo, formatos o terminología.
+
+<!-- cloude-code-toolbox:mcp-skills-awareness-begin -->
+
+### MCP & Skills awareness (Claude Code ToolBox)
+
+_Last synced: 2026-10-16T22:11:19.297Z._
+
+- **Full report:** `.claude/cloude-code-toolbox-mcp-skills-awareness.md` in this workspace (auto-overwritten on each scan). Use it as ground truth for configured servers and skill folders.
+- **MCP:** For **live tools** in Claude Code, enable the matching server via `/mcp`. Servers are configured in `~/.claude.json` (user) and `.mcp.json` (project).
+- **When the user’s task matches a server** (e.g. Confluence work and a **Confluence** / **Atlassian** MCP is listed), **prefer that server id** and plan on tool use—not only file search.
+- **Skills:** Folders below contain `SKILL.md`; attach or cite paths in chat when relevant.
+
+#### Workspace MCP
+
+- `c:\briefREQ\briefingREQ-main\.mcp.json` _(workspace: briefingREQ-main)_ — _file missing_
+
+_No active workspace servers in mcp.json._
+
+#### User MCP
+
+- `C:\Users\OPCWEB\.claude.json` — _no servers defined_
+
+_No active user-scoped servers in mcp.json._
+
+#### Project skills
+
+_None found (or no workspace open)._
+
+#### User skills
+
+_None found._
+
+<!-- cloude-code-toolbox:mcp-skills-awareness-end -->

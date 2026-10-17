@@ -17,14 +17,6 @@ def usuario_hash(username: str) -> str | None:
     return row[0] if row else None
 
 
-def usuario_agencia(username: str) -> str | None:
-    with get_connection() as conn:
-        row = conn.cursor().execute(
-            "SELECT Agencia FROM dbo.AppUsuarios WHERE Username = ? AND Activo = 1", username
-        ).fetchone()
-    return row[0] if row else None
-
-
 def columnas_staging() -> list[dict]:
     with get_connection() as conn:
         rows = conn.cursor().execute(
@@ -38,18 +30,29 @@ def columnas_staging() -> list[dict]:
              "default": bool(r[4])} for r in rows]
 
 
-def cargar_staging(agencia: str, columnas: list[str], filas: list[list]) -> None:
-    """Reemplaza SOLO lo de esa agencia, en UNA transacción: o queda la carga nueva o la anterior."""
+def cargar_staging(agencias: list[str], columnas: list[str], filas: list[list]) -> None:
+    """Reemplaza SOLO lo de las agencias que trae el Excel (la columna de agencia viene en `columnas`),
+    en UNA transacción: o queda la carga nueva o la anterior."""
     col = _q(settings.STAGING_COLUMNA_AGENCIA)
-    sql = (f"INSERT INTO {settings.STAGING_TABLA} ({col},{','.join(_q(c) for c in columnas)}) "
-           f"VALUES (?,{','.join('?' * len(columnas))})")
+    sql = (f"INSERT INTO {settings.STAGING_TABLA} ({','.join(_q(c) for c in columnas)}) "
+           f"VALUES ({','.join('?' * len(columnas))})")
     with get_connection() as conn:
         cur = conn.cursor()
         cur.fast_executemany = True
-        cur.execute(f"DELETE FROM {settings.STAGING_TABLA} WHERE {col} = ?", agencia)
+        for agencia in agencias:
+            cur.execute(f"DELETE FROM {settings.STAGING_TABLA} WHERE {col} = ?", agencia)
         for i in range(0, len(filas), LOTE):
-            cur.executemany(sql, [[agencia, *f] for f in filas[i:i + LOTE]])
+            cur.executemany(sql, filas[i:i + LOTE])
         conn.commit()
+
+
+def agencias_en_staging() -> list[str]:
+    """Agencias que hay hoy en staging (para reintentar el SP tras un fallo)."""
+    col = _q(settings.STAGING_COLUMNA_AGENCIA)
+    with get_connection() as conn:
+        rows = conn.cursor().execute(
+            f"SELECT DISTINCT {col} FROM {settings.STAGING_TABLA} WHERE {col} IS NOT NULL ORDER BY 1").fetchall()
+    return [r[0] for r in rows]
 
 
 def ejecutar_sp(agencia: str) -> None:
@@ -94,11 +97,11 @@ def cerrar_interrumpidas() -> None:
         conn.commit()
 
 
-def historial(agencia: str, limite: int = 20) -> list[dict]:
+def historial(limite: int = 20) -> list[dict]:
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute(
-            "SELECT TOP (?) Id, Usuario, Archivo, Filas, Estado, Error, Inicio, Fin, DuracionSpMs "
-            "FROM dbo.AppCargas WHERE Agencia = ? ORDER BY Id DESC", limite, agencia)
+            "SELECT TOP (?) Id, Usuario, Agencia, Archivo, Filas, Estado, Error, Inicio, Fin, DuracionSpMs "
+            "FROM dbo.AppCargas ORDER BY Id DESC", limite)
         cols = [c[0] for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]

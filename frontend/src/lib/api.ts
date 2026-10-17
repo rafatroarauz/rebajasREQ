@@ -45,6 +45,7 @@ export type Previsualizacion = {
   mapeo: { excel: string; staging: string | null }[]
   errores: string[]
   advertencias: string[]
+  agencias: { agencia: string; filas: number }[]
   columnas: string[]
   muestra: (string | number | boolean | null)[][]
   puede_cargar: boolean
@@ -53,6 +54,7 @@ export type Previsualizacion = {
 export type Carga = {
   Id: number
   Usuario: string
+  Agencia: string | null
   Archivo: string
   Filas: number | null
   Estado: "EN_PROCESO" | "OK" | "ERROR"
@@ -72,7 +74,7 @@ export const api = {
   login: (username: string, password: string) =>
     request<{ username: string }>("POST", "/api/auth/login", { username, password }),
   logout: () => request<{ ok: boolean }>("POST", "/api/auth/logout"),
-  me: () => request<{ username: string; agencia: string | null }>("GET", "/api/auth/me"),
+  me: () => request<{ username: string }>("GET", "/api/auth/me"),
   previsualizar: (archivo: File) => request<Previsualizacion>("POST", "/api/carga/previsualizar", conArchivo(archivo)),
   ejecutar: (archivo: File) =>
     request<{ id: number; filas: number; duracion_sp_ms: number }>("POST", "/api/carga/ejecutar", conArchivo(archivo)),

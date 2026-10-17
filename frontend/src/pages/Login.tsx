@@ -37,7 +37,7 @@ export function Login() {
         <Card>
           <CardHeader>
             <CardTitle>Iniciar sesión</CardTitle>
-            <CardDescription>Ingresa con el usuario de tu agencia</CardDescription>
+            <CardDescription>Ingresa con tu usuario</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={onSubmit} className="flex flex-col gap-4">

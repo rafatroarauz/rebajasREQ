@@ -38,7 +38,7 @@ function mensajeError(e: unknown) {
 }
 
 export function Carga() {
-  const { user, agencia, logout } = useAuth()
+  const { user, logout } = useAuth()
   const [archivo, setArchivo] = React.useState<File | null>(null)
   const [vista, setVista] = React.useState<Previsualizacion | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -100,7 +100,6 @@ export function Carga() {
       <header className="flex items-center justify-between border-b bg-background px-6 py-3">
         <span className="font-semibold">briefingREQ</span>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          {agencia && <Badge variant="secondary">{agencia}</Badge>}
           {user}
           <Button variant="outline" size="sm" onClick={logout}>
             <LogOutIcon /> Salir
@@ -113,28 +112,21 @@ export function Carga() {
           <CardHeader>
             <CardTitle>Actualizar rebajas</CardTitle>
             <CardDescription>
-              Sube tu Excel con las rebajas actualizadas. Reemplaza lo que subiste antes.
+              Sube el Excel con las rebajas actualizadas. La agencia de cada fila sale de la columna AGENCIA y
+              reemplaza lo que se había subido antes de esas agencias.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            {!agencia && (
-              <Alert variant="destructive">
-                <AlertTriangleIcon />
-                <AlertDescription>Tu usuario no tiene una agencia asignada. Pide que te la asignen.</AlertDescription>
-              </Alert>
-            )}
-            {agencia && (
-              <p className="text-sm text-muted-foreground">
-                {ultimaOk
-                  ? `Última actualización: ${fecha(ultimaOk.Inicio)} · ${ultimaOk.Filas?.toLocaleString("es")} filas · ${ultimaOk.Usuario}`
-                  : "Aún no has actualizado tus rebajas."}
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground">
+              {ultimaOk
+                ? `Última actualización: ${fecha(ultimaOk.Inicio)} · ${ultimaOk.Filas?.toLocaleString("es")} filas · ${ultimaOk.Agencia ?? "—"} · ${ultimaOk.Usuario}`
+                : "Aún no hay actualizaciones."}
+            </p>
             <div
               role="button"
               tabIndex={0}
-              onClick={() => agencia && input.current?.click()}
-              onKeyDown={(e) => agencia && (e.key === "Enter" || e.key === " ") && input.current?.click()}
+              onClick={() => input.current?.click()}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault()
                 setArrastrando(true)
@@ -143,7 +135,7 @@ export function Carga() {
               onDrop={(e) => {
                 e.preventDefault()
                 setArrastrando(false)
-                if (agencia) elegir(e.dataTransfer.files[0])
+                elegir(e.dataTransfer.files[0])
               }}
               className={`flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors hover:bg-muted ${
                 arrastrando ? "border-primary bg-muted" : ""
@@ -213,6 +205,12 @@ export function Carga() {
                   <AlertDescription>{t}</AlertDescription>
                 </Alert>
               ))}
+              {vista.agencias.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Agencias en el archivo:{" "}
+                  {vista.agencias.map((a) => `${a.agencia} (${a.filas.toLocaleString("es")} filas)`).join(", ")}
+                </p>
+              )}
 
               <div className="flex justify-end">
                 <Button disabled={!vista.puede_cargar || cargando} onClick={() => setConfirmar(true)}>
@@ -226,7 +224,7 @@ export function Carga() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Historial de {agencia}</CardTitle>
+            <CardTitle>Historial</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
@@ -234,6 +232,7 @@ export function Carga() {
                 <TableRow>
                   <TableHead>Fecha</TableHead>
                   <TableHead>Usuario</TableHead>
+                  <TableHead>Agencia</TableHead>
                   <TableHead>Archivo</TableHead>
                   <TableHead className="text-right">Filas</TableHead>
                   <TableHead className="text-right">Duración</TableHead>
@@ -243,7 +242,7 @@ export function Carga() {
               <TableBody>
                 {historial.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground">
                       Sin cargas todavía
                     </TableCell>
                   </TableRow>
@@ -252,6 +251,7 @@ export function Carga() {
                   <TableRow key={c.Id}>
                     <TableCell>{fecha(c.Inicio)}</TableCell>
                     <TableCell>{c.Usuario}</TableCell>
+                    <TableCell>{c.Agencia ?? "—"}</TableCell>
                     <TableCell className="max-w-48 truncate" title={c.Archivo}>
                       {c.Archivo}
                     </TableCell>
@@ -273,9 +273,10 @@ export function Carga() {
       <AlertDialog open={confirmar} onOpenChange={setConfirmar}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Actualizar las rebajas de {agencia}?</AlertDialogTitle>
+            <AlertDialogTitle>¿Actualizar las rebajas?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se reemplazarán tus rebajas anteriores por {vista?.filas.toLocaleString("es")} filas de «{archivo?.name}».
+              Se reemplazarán las rebajas anteriores de {vista?.agencias.map((a) => a.agencia).join(", ")} por{" "}
+              {vista?.filas.toLocaleString("es")} filas de «{archivo?.name}».
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
