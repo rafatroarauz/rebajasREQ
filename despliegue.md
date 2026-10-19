@@ -4,22 +4,43 @@ Resultado de la auditoría técnica, actualizado con la prueba en el servidor y 
 sale de la columna `AGENCIA` del Excel). Marca cada casilla al completarla. Contexto del ecosistema y estado de la prueba
 en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en [README.md](README.md).
 
+## Orden de trabajo (fases)
+Ruta crítica: 0 → 1 → 3 → 4 → 5. La fase 2 avanza en paralelo con la 3, y la parte de TI de la fase 1 en paralelo con la 4.
+
+| Fase | Qué | Estado (2026-10-19) |
+|---|---|---|
+| 0 | Datos del servidor en solo lectura (duración del SP, Destino, conteos) | ✅ Hecha |
+| 1 | Decisiones de REQ y TI ([preguntas_req.md](preguntas_req.md)) | 🔶 Pregunta 0 aclarada; propuestas listas para P1–P4 y P7–P10, a confirmar; faltan las respuestas |
+| 2 | Código según las respuestas: archivo y usuario al SP, aviso de varios `IDPERIODO`, logs con rotación, script de NSSM | Pendiente |
+| 3 | Objetos SQL reales (respaldo, staging y SP reales, ajuste del `000`, rotar la clave) | Pendiente; requiere respaldo previo |
+| 4 | Servidor: `.env.production`, servicio NSSM, sitio de IIS, certificado con win-acme | Pendiente |
+| 5 | Puesta en marcha: limpieza, usuarios, prueba de humo, piloto con una agencia, monitoreo | Pendiente |
+| 6 | Después de salir (sección final) | Pendiente |
+
 ## Ya hecho (prueba en `OPERACIONES-WEB`, 2026-10-16)
 - [x] App corriendo con `npm start` en `:8001` contra la BD `Asignacion_Retiro_eq`, sobre objetos `Briefing_Prueba_*`.
 - [x] Login SQL de mínimo privilegio `briefing_app` (`000_login_briefing_app.sql`), sin permisos sobre objetos de REQ.
 - [x] `001`, `002`, `004` y `005_prueba_remoto.sql` ejecutados; carga real de 50 449 filas en estado OK.
 - [x] Git del servidor por HTTPS con Git Credential Manager (el puerto 22 está bloqueado).
 - [x] Verificado en Destino el resultado de la carga grande (2026-10-19): 50 449 filas, tipos convertidos, SP de 714 ms.
+- [x] Relevamiento del servidor y de REQ (2026-10-19, solo lectura): carga de rebajas existente, `Usp_Aplicar_Rebaja`,
+      IIS/ARR, win-acme, firewall y respaldos. Propuestas en [preguntas_req.md](preguntas_req.md).
 
 ## Decisiones de negocio pendientes (bloquean producción)
 Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](preguntas_req.md).
 
-- [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Acordar con REQ el contrato:
+- [x] Pregunta 0 aclarada (2026-10-19): REQ ya carga rebajas (borra la agencia, inserta y ejecuta `Usp_Aplicar_Rebaja`).
+      Mientras Briefing esté en pruebas, REQ no se toca y las dos cargas conviven.
+- [ ] Qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ. En producción gana la última carga de cada
+      agencia: **una sola vía por agencia**.
+- [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Propuesta: copiar lo que hace
+      REQ (`DELETE` de la agencia + `INSERT` con un `LoteId` por ejecución + `EXEC Usp_Aplicar_Rebaja`), y que la app le
+      pase el archivo y el usuario. Acordar con REQ el contrato:
       recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para *todas* las
       agencias que haya en staging, no solo la que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
 - [ ] **Staging real**: nombre, columnas y tipos; columna de agencia (`STAGING_COLUMNA_AGENCIA`).
-- [ ] `IDPERIODO`, `CANAL` y `Abono`: ¿se agregan a `Tbl_Rebaja_Retiro_Equipos` o el SP los descarta?
-- [ ] `LoteId`: ¿uno por fila (hoy, `NEWID()`) o uno por carga?
+- [ ] `IDPERIODO`, `CANAL` y `Abono`: propuesta, que el SP los descarte (son de la asignación). A confirmar.
+- [ ] `LoteId`: uno por carga, como REQ (propuesta). Lo genera el SP con un `NEWID()` por ejecución.
 - [ ] Datos sucios (`TIPO_MORA = #N/D`, `SALDO` vacío) y archivos con varios `IDPERIODO`: ¿los trata el SP o la app
       debe rechazarlos o avisar?
 - [ ] **Quién carga qué**: hoy cualquier usuario puede escribir cualquier agencia y el historial es común. Decidir si
@@ -45,7 +66,8 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 ## Ruta de despliegue
 
 ### A) Producción (servidor `OPERACIONES-WEB`, `C:\apps\briefingREQ`)
-- [ ] Respaldo de la BD y confirmación con REQ antes de crear objetos reales.
+- [ ] Respaldo de la BD y confirmación con REQ antes de crear objetos reales. ⚠️ El último completo es del 2026-07-28 y
+      el log (modelo FULL sin respaldos de log) ocupa 14,7 GB: avisar a quien administre la BD.
 - [ ] Staging y SP reales creados por REQ (ver decisiones pendientes).
 - [ ] Ajustar `000_login_briefing_app.sql` a los objetos reales (EXECUTE del SP real; SELECT/INSERT/DELETE en la staging
       real) y **rotar la contraseña** de `briefing_app`.
@@ -54,21 +76,29 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
       Nunca copiar el `.env` de pruebas ni subirlo a git.
 - [ ] Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `Briefing_Prueba_*`.
 - [ ] `git pull`; `pip install -r requirements.txt`; `npm run install:all`; `npm run build`.
-- [ ] Servicio con NSSM: `uvicorn app.main:app --host 127.0.0.1 --port 8001`, **un solo worker**, reinicio automático,
-      logs a archivo con rotación.
+- [ ] Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (hoy no está expuesto, porque el firewall no abre
+      el 8001).
+- [ ] Servicio con NSSM (no está instalado): `uvicorn app.main:app --host 127.0.0.1 --port 8001`, **un solo worker**,
+      reinicio automático, logs a archivo con rotación.
 - [ ] Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su reintento.
 - [ ] Crear los usuarios de la app: `python -m scripts.create_user <usuario>`. Borrar el usuario `prueba`.
 
 ### B) Dominio web
-- [ ] Elegir el nombre (p. ej. `briefing.<dominio-corporativo>`) y pedir a TI el registro DNS hacia el servidor.
-- [ ] Proxy inverso (IIS con URL Rewrite + ARR) hacia `127.0.0.1:8001`; exponer solo el 443.
-- [ ] Certificado TLS (PKI interna o de la empresa). Redirigir 80 → 443 y activar HSTS.
+- [ ] Nombre: propuesta `briefing.pickupec.duckdns.org`; ya resuelve a la IP del servidor, sin tocar DNS (a confirmar).
+- [ ] Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI) y regla de rewrite
+      hacia `127.0.0.1:8001`. URL Rewrite y ARR ya están instalados y el proxy ya está activo. No se toca el
+      `Default Web Site` de REQ.
+- [ ] Certificado de Let's Encrypt con win-acme (`C:\win-acme`, validación HTTP-01 por el 80), **dejando la renovación
+      programada**. Redirigir 80 → 443 y activar HSTS.
+- [ ] Avisar a quien administre REQ que su certificado (`pickupec.duckdns.org`) vence el 2027-01-12 sin renovación
+      programada.
 - [ ] Ajustar `FRONTEND_ORIGIN` al dominio final y mantener `COOKIE_SECURE=true`.
 - [ ] Subir los límites del proxy: tamaño (`MAX_UPLOAD_MB`; el Excel real pesa ~4 MB) y espera (duración del SP × agencias).
 - [ ] Restringir el acceso por IP o VPN si solo Cobranza/agencias deben entrar.
 
 ### C) Puesta en marcha
-- [ ] Piloto con una sola agencia en una ventana acordada; revisar el resultado en `Tbl_Rebaja_Retiro_Equipos`.
+- [ ] Piloto con una sola agencia en una ventana acordada, que deje de cargarse por REQ mientras dure; revisar el
+      resultado en `Tbl_Rebaja_Retiro_Equipos` y en `Tbl_Asignacion_Retiro_Equipo`.
 - [ ] Monitoreo: tarea programada contra `/api/health`; alerta si `AppCargas` tiene `ERROR` o cargas `EN_PROCESO`
       demasiado tiempo; revisar logs las primeras 24 h; respaldo de las tablas `App*`.
 - [ ] Plan de reversa: parar el servicio y reglas claras para restaurar staging/destino.
@@ -78,6 +108,9 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 - [ ] Carga asíncrona con estado en BD y polling si el SP tarda (evita timeouts del proxy).
 - [ ] Política de contraseñas y expiración de usuarios.
 - [ ] Quitar la columna `AppUsuarios.Agencia` (sin uso desde el 2026-10-16) o reutilizarla si se restringe por agencia.
+- [ ] Ya con REQ modificable: retirar su carga de rebajas o coordinarla con Briefing. Proponer a REQ las mejoras a
+      `Usp_Aplicar_Rebaja` (detalle en la pregunta 1 de [preguntas_req.md](preguntas_req.md)): que devuelva `APLICA` a 1,
+      que no borre el saldo con vacíos y que cruce también por `CONTRATO`.
 
 ### Flujo de trabajo (git)
 - [ ] Ramas + Pull Requests (la protección de `main` queda para más adelante).

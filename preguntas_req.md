@@ -1,8 +1,32 @@
 # Preguntas abiertas para salir a producción (Briefing)
 
-Decisiones que bloquean el paso a producción (fase 3 de [despliegue.md](despliegue.md)). Cada pregunta trae su contexto
-y una recomendación. Los datos medidos en `OPERACIONES-WEB` están en la sección final.
+Decisiones que bloquean el paso a producción (sección «Decisiones de negocio pendientes» de [despliegue.md](despliegue.md)).
+Cada pregunta trae su contexto, una recomendación y, cuando se pudo, una **propuesta** sacada de lo que se vio en el
+servidor (2026-10-19). Las propuestas **no son decisiones**: las confirma REQ o TI.
 Cuando llegue una respuesta, se anota en **Respuesta** y se pasa a `documentacion_proyectos.md` / `despliegue.md`.
+Los datos medidos están en las secciones finales.
+
+## 0. REQ ya carga rebajas: Briefing convive con esa carga
+**Aclarado el 2026-10-19 (Query Store).** La app de Retiro de Equipos (REQ, en uso diario) ya tiene una carga de rebajas.
+Por cada agencia hace:
+1. `DELETE FROM Tbl_Rebaja_Retiro_Equipos WHERE AGENCIA = @agencia`, que borra todas las rebajas de esa agencia;
+2. `insert bulk` del Excel (`SqlBulkCopy`, como `sa`), con un `LoteId` por carga, `ArchivoOrigen` y `CargadoPorUsuario`;
+3. `EXEC Usp_Aplicar_Rebaja`, que aplica las rebajas a `Tbl_Asignacion_Retiro_Equipo`.
+
+La regla es la misma que la de la staging de Briefing: **la última carga de una agencia reemplaza a la anterior**.
+Así se cargaron, entre el 20/08 y el 17/10, 235 387 filas de 6 agencias. Hubo cargas de SMART LEGAL el 16/10 y el
+17/10; la del 17/10 trajo 50 449 filas, las mismas que `Book1.xlsx`.
+
+**Situación:** REQ no se puede modificar mientras Briefing esté en pruebas. Hasta que Briefing entre a producción, las
+dos cargas **conviven**:
+- **En pruebas no hay conflicto**: Briefing escribe solo en `Briefing_Prueba_*`.
+- **En producción, si siguen conviviendo**, ninguna duplica ni rompe datos (las dos reemplazan por agencia), pero
+  **gana la última**: si una agencia se carga por REQ y por Briefing, la carga anterior se pierde sin aviso. Regla
+  propuesta: **cada agencia se carga por una sola vía** y nunca las dos a la vez.
+- Con Briefing en producción se podrá cambiar REQ: por ejemplo, retirar su pantalla de carga.
+
+**Pendiente:** ¿qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ?
+**Respuesta:**
 
 ## Para REQ y el negocio
 
@@ -16,8 +40,27 @@ solo para la que falló.
 - ¿Usa `TRY/CATCH` con `THROW`, para que un error llegue a la app?
 - Duración del SP de prueba con 50 449 filas: **714 ms** (carga completa ~3,7 s). ¿Cuánto se espera del real?
 
-**Recomendación:** que el SP sea idempotente: borra y vuelve a insertar las filas de esa agencia, o hace un `MERGE`
-por `CONTRATO` + `NUMERO_SERIE`, dentro de una transacción.
+**Propuesta:** que el SP de Briefing **copie lo que ya hace REQ** (P0), en una transacción y con `TRY/CATCH` + `THROW`:
+1. `DELETE` de las filas de `@Agencia` en `Tbl_Rebaja_Retiro_Equipos`;
+2. `INSERT` desde la staging de Briefing, con la conversión de tipos de `sp_Briefing_Prueba`, un `LoteId` (`NEWID()`)
+   por ejecución, `ArchivoOrigen` y `CargadoPorUsuario`;
+3. `EXEC dbo.Usp_Aplicar_Rebaja`.
+
+Así es idempotente: el reintento vuelve a reemplazar la agencia. Para llenar `ArchivoOrigen` y `CargadoPorUsuario`, la
+app debe pasar el archivo y el usuario como parámetros. Es un cambio chico en `routers/carga.py` y `repo.py`, con dos
+variables de nombre de parámetro como `SP_RETIRO_PARAM_AGENCIA`.
+
+Lo que hace `dbo.Usp_Aplicar_Rebaja` (sin parámetros; es de REQ, no se toca):
+1. Pasa `APLICA` a 0 en `Tbl_Asignacion_Retiro_Equipo` cuando la rebaja trae `APLICA = 0`.
+2. Copia `saldo` de la rebaja a la asignación en las filas con `APLICA = 1`. Esto se agregó el 2026-10-16 a las 20:10.
+
+Observaciones para cuando se pueda cambiar REQ:
+- Cruza solo por `NUMERO_SERIE` y recorre todas las rebajas en cada ejecución.
+- Nunca devuelve `APLICA` a 1: si una agencia corrige su Excel, la asignación sigue en 0.
+- Un `saldo` vacío deja el saldo de la asignación en `NULL` (en el Excel de SMART LEGAL son 11 406 filas).
+- Si una serie aparece en varias filas, el saldo que gana es arbitrario.
+- No usa `PAGO` ni `FECHA_PAGO`, ni transacción ni `TRY/CATCH`.
+
 **Respuesta:**
 
 ### 2. Staging real
@@ -25,19 +68,22 @@ por `CONTRATO` + `NUMERO_SERIE`, dentro de una transacción.
 columnas del Excel por nombre, y las `NOT NULL` sin valor por defecto pasan a ser obligatorias en el Excel.
 
 **Recomendación:** una copia de `Briefing_Prueba_Staging`, con las columnas en NVARCHAR, dejando que el SP convierta los tipos.
+El esquema real del destino coincide con el documentado: `Fecha_Carga_UTC` es `datetime2(7)` (en la prueba, `(3)`).
 **Respuesta:**
 
 ### 3. `IDPERIODO`, `CANAL` y `Abono`
 Vienen en el Excel, pero no existen en `Tbl_Rebaja_Retiro_Equipos`. ¿Se agregan al destino o el SP los descarta?
 
-**Recomendación:** si nadie los consulta en Retiro de Equipos, que el SP los descarte (pueden quedar en staging como historial).
+**Propuesta:** que el SP los descarte. Son columnas de la asignación (`Tbl_Asignacion_Retiro_Equipo` ya las tiene), la
+carga de REQ funciona sin ellas y se recuperan cruzando por `CONTRATO` + `NUMERO_SERIE`. En la staging pueden quedar.
 **Respuesta:**
 
 ### 4. `LoteId`
-Hoy se genera uno por fila (`NEWID()` por defecto). ¿El negocio espera un identificador por carga, para poder rastrear o
-revertir una carga completa?
+¿El negocio espera un identificador por carga, para poder rastrear o revertir una carga completa?
 
-**Recomendación:** uno por carga, generado por el SP en cada ejecución (o el `Id` de `AppCargas` pasado como parámetro).
+**Propuesta:** uno por carga, como hace REQ. SMART LEGAL tiene un solo `LoteId` para sus 50 449 filas; solo las filas
+iniciales de RESUELVA (2026-08-20, sin archivo ni usuario) tienen uno por fila. Lo genera el SP con un `NEWID()` por
+ejecución, sin cambios en la app. El SP de prueba genera uno por fila; el real no debe hacerlo.
 **Respuesta:**
 
 ### 5. Datos sucios y periodos mezclados
@@ -49,6 +95,8 @@ En el Excel real hay:
 Cifras confirmadas en staging el 2026-10-19. Hoy el SP de prueba deja `#N/D` tal cual y el `SALDO` vacío como `NULL`.
 - ¿Los limpia el SP (por ejemplo `#N/D` → `NULL`) o la app debe rechazar el archivo o avisar?
 - ¿Un archivo debe traer un solo periodo?
+- Ojo: con `Usp_Aplicar_Rebaja` tal como está, un `SALDO` vacío **borra** el saldo de la asignación (ver P1). Pasa
+  igual con la carga de REQ.
 
 **Recomendación:** que el SP convierta `#N/D` y los vacíos en `NULL`. Que la app **avise** (sin bloquear) cuando
 haya varios `IDPERIODO`, salvo que el negocio diga que deben rechazarse.
@@ -57,35 +105,54 @@ haya varios `IDPERIODO`, salvo que el negocio diga que deben rechazarse.
 ### 6. Quién carga qué agencia
 Desde el 16/10, la agencia sale de la columna `AGENCIA` del Excel: cualquier usuario puede cargar cualquier agencia y el
 historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o cada agencia con su propio usuario?
+En la carga de REQ cargan tanto las agencias (`CargadoPorUsuario` = nombre de la agencia) como Cobranza.
 
 **Recomendación:** si solo carga Cobranza, dejarlo así. Si entran las agencias, limitar cada usuario a sus agencias
-(se puede reutilizar `AppUsuarios.Agencia`).
+(se puede reutilizar `AppUsuarios.Agencia`). Mientras convivan (P0), definir qué agencias se cargan por cada vía.
 **Respuesta:**
 
 ## Para TI
 
 ### 7. Dominio
-¿Qué nombre usamos (por ejemplo `briefing.<dominio-corporativo>`) y quién crea el registro DNS hacia `OPERACIONES-WEB`?
+¿Qué nombre usamos y quién crea el registro DNS hacia `OPERACIONES-WEB`?
+
+**Propuesta:** `briefing.pickupec.duckdns.org`. REQ ya se publica en `pickupec.duckdns.org` y DuckDNS resuelve cualquier
+subdominio: el nombre **ya apunta** a la IP pública del servidor, sin tocar DNS.
 **Respuesta:**
 
 ### 8. Certificado TLS
 ¿Viene de la PKI interna o de un certificado de la empresa? ¿Quién lo renueva?
+
+**Propuesta:** Let's Encrypt con win-acme, que ya está instalado (`C:\win-acme`). El servidor no está en un dominio
+(`WORKGROUP`), así que no hay PKI interna. El puerto 80 está abierto, así que la validación HTTP-01 funciona.
+Al pedirlo hay que dejar guardada la renovación y su tarea programada.
+⚠️ El certificado de REQ (`pickupec.duckdns.org`, vence el **2027-01-12**) **no tiene renovación programada**: no hay
+`*.renewal.json` ni tarea de win-acme. Avisar a quien administre REQ.
 **Respuesta:**
 
 ### 9. Proxy inverso en `OPERACIONES-WEB`
-¿Se puede instalar IIS con URL Rewrite y ARR hacia `127.0.0.1:8001`? Necesita:
+Necesita:
 - enviar `X-Forwarded-For`, porque el límite de intentos del login se cuenta por IP;
 - aceptar archivos de hasta 25 MB;
 - un timeout mayor que lo que tarda el SP multiplicado por el número de agencias (el de prueba tarda 714 ms con
   50 449 filas; con el real habrá que medirlo, pero el timeout por defecto del proxy debería bastar).
 
+**Propuesta:** IIS ya corre con URL Rewrite y ARR instalados y el proxy de ARR ya está activo (`proxy enabled="true"`).
+Briefing va en un **sitio nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI) y una
+regla de rewrite hacia `127.0.0.1:8001`. El `Default Web Site` de REQ (`*:80`, `*:443`, `pickupec.duckdns.org:443`)
+no se toca.
 **Respuesta:**
 
 ### 10. Acceso
 ¿La app queda abierta en toda la red interna o se limita por IP o VPN? ¿Desde dónde entran los usuarios?
+
+Contexto: REQ está publicado en Internet. Con la propuesta de P7–P9, Briefing también queda en Internet. El firewall solo
+abre 80 y 443; el 1433 (SQL) y el 8001 no tienen regla de entrada.
+**Recomendación:** si las agencias entran desde fuera, dejarlo público con el límite de login. Si solo entra Cobranza,
+restringir por IP en el sitio de IIS.
 **Respuesta:**
 
-## Datos obtenidos en `OPERACIONES-WEB` (2026-10-19, solo lectura)
+## Datos de la prueba de Briefing (2026-10-19, solo lectura)
 Carga `AppCargas.Id = 1` (`Book1.xlsx`, una agencia). `AppCargas` y staging se leyeron con `briefing_app`; Destino lo
 consultó un admin en SSMS (`briefing_app` no tiene acceso a Destino ni a objetos de REQ).
 1. **SP de prueba**: 714 ms (`DuracionSpMs`); carga completa de 3,7 s; estado OK.
@@ -93,5 +160,17 @@ consultó un admin en SSMS (`briefing_app` no tiene acceso a Destino ni a objeto
    en 1 y el resto `NULL`; `FECHA_PAGO` 1 101 con fecha; `saldo` `NULL` en 11 406; `IDPERIODO` sin `NULL`; `Abono`
    `NULL` en 49 348 (solo viene con pago). Ningún valor de staging quedó sin convertir. `LoteId` es uno por fila (P4).
 3. **Staging**: `TIPO_MORA = '#N/D'` 1 406, `SALDO` vacío 11 406, 33 `IDPERIODO` (202401–202609).
-4. **Esquema de `Tbl_Rebaja_Retiro_Equipos`**: no se volvió a consultar; el documentado en `documentacion_proyectos.md`
-   sigue siendo la referencia.
+
+## Datos del servidor y de REQ (2026-10-19, solo lectura, consultas de un admin como `sa`)
+- **Destino real**: esquema igual al documentado; 235 387 filas, 102 164 `LoteId`, 6 agencias (ver P0 y P4).
+- **Carga de REQ** (Query Store, 16/10 15:10 y 17/10 15:16 UTC): `DELETE ... WHERE AGENCIA = @agencia`, luego 51 lotes
+  de `insert bulk`, `Usp_Aplicar_Rebaja` y un `SELECT` de resumen por agencia y archivo. Query Store está activo en la BD.
+- **Quién escribe**: ningún SP inserta en `Tbl_Rebaja_Retiro_Equipos`; solo `Usp_Aplicar_Rebaja` la referencia (lee de
+  ahí y escribe en `Tbl_Asignacion_Retiro_Equipo`). No hay jobs del Agent.
+- **`IDPERIODO`/`CANAL`/`Abono`**: existen en `Tbl_Asignacion_Retiro_Equipo` y en tablas de insumos y respaldos.
+- **Respaldos**: ⚠️ el último completo es del **2026-07-28**. La BD está en modelo **FULL** sin respaldos de log: el log
+  ocupa 14,7 GB y los datos 3,3 GB.
+- **`briefing_app`**: tiene exactamente los permisos documentados y ningún rol.
+- **Conexiones**: todas locales. `sa` lo usan SSMS y la app de REQ (.NET, `Core Microsoft SqlClient Data Provider`).
+- **Red e IIS**: servidor en `WORKGROUP`. IIS con un sitio (`Default Web Site`), URL Rewrite, ARR con el proxy activo
+  y win-acme sin renovaciones. El firewall abre 80 y 443. Ver P7–P10.

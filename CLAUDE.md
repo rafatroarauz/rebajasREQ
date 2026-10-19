@@ -11,17 +11,20 @@ Reglas de trabajo:
 - `npm start` escucha solo en `127.0.0.1:8001` (detrás del proxy). Para entrar desde otro equipo durante una prueba, usar uvicorn con `--host 0.0.0.0` a mano.
 - `backend/.env` vive solo en el servidor; nunca commitearlo ni mostrar credenciales. Los scripts SQL llevan solo placeholders (p. ej. `CAMBIA_ESTA_CLAVE`).
 - La app corre con el login `briefing_app` (mínimo privilegio), no con `sa`. Los scripts SQL los ejecuta un admin en SSMS: Claude muestra el SQL y espera el OK, no corre DDL por su cuenta.
-- Estado de la prueba en el servidor, decisiones y pendientes: sección «Estado de la prueba» de `documentacion_proyectos.md`.
+- Estado de la prueba en el servidor, decisiones y pendientes: sección «Estado de la prueba» de `documentacion_proyectos.md`. Fases y avance: «Orden de trabajo» en `despliegue.md`; preguntas abiertas en `preguntas_req.md`.
+- REQ ya tiene su propia carga de rebajas (borra la agencia, inserta y ejecuta `Usp_Aplicar_Rebaja`). No se modifica mientras Briefing esté en pruebas: conviven.
+- Consultas a la BD fuera del alcance de `briefing_app`: Claude da SQL de solo lectura, el responsable lo corre como `sa` en SSMS y deja el resultado en un `.txt` en `C:\briefREQ`. Antes de commitear hallazgos o propuestas en los `.md`, mostrarlos y esperar el OK.
 - Git: `origin` es HTTPS (el puerto 22 está bloqueado en el servidor); no usar `--force` ni `git add` de `.env`/`*.xlsx`.
 - Servidor: Windows Server, un solo worker de uvicorn, puerto 8001, carpeta `C:\apps\briefingREQ`.
 - Email de commit: noreply de GitHub (si no, GitHub rechaza el push).
 - Mantén actualizados `documentacion_proyectos.md` y `README.md` en la misma tarea cuando cambie arquitectura, flujo, formatos o terminología.
 
+
 <!-- cloude-code-toolbox:mcp-skills-awareness-begin -->
 
 ### MCP & Skills awareness (Claude Code ToolBox)
 
-_Last synced: 2026-10-16T22:11:19.297Z._
+_Last synced: 2026-10-19T20:47:40.819Z._
 
 - **Full report:** `.claude/cloude-code-toolbox-mcp-skills-awareness.md` in this workspace (auto-overwritten on each scan). Use it as ground truth for configured servers and skill folders.
 - **MCP:** For **live tools** in Claude Code, enable the matching server via `/mcp`. Servers are configured in `~/.claude.json` (user) and `.mcp.json` (project).
