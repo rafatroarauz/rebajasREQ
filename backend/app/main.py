@@ -11,7 +11,12 @@ from . import repo
 from .config import settings
 from .routers import auth, carga
 
-logging.basicConfig(level=logging.INFO)
+_FORMATO_LOG = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+logging.basicConfig(level=logging.INFO, format=_FORMATO_LOG)
+# uvicorn trae sus propios handlers (sin fecha): mismo formato, para que el log del servicio (NSSM) sea uniforme
+for _nombre in ("uvicorn", "uvicorn.access"):
+    for _h in logging.getLogger(_nombre).handlers:
+        _h.setFormatter(logging.Formatter(_FORMATO_LOG))
 log = logging.getLogger(__name__)
 
 

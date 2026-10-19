@@ -11,7 +11,7 @@ Ruta crítica: 0 → 1 → 3 → 4 → 5. La fase 2 avanza en paralelo con la 3,
 |---|---|---|
 | 0 | Datos del servidor en solo lectura (duración del SP, Destino, conteos) | ✅ Hecha |
 | 1 | Decisiones de REQ y TI ([preguntas_req.md](preguntas_req.md)) | 🔶 P0 aclarada; P2–P5 con datos de la BD (2026-10-19) que respaldan las propuestas; faltan las respuestas |
-| 2 | Código según las respuestas: archivo y usuario al SP, timeouts con margen (~300 s), logs con rotación, script de NSSM | Pendiente |
+| 2 | Código: archivo y usuario al SP, reintento solo de la carga que falló, timeouts con margen (~300 s), logs con fecha y rotación, script de NSSM | ✅ Hecha (2026-10-19); se ajusta si REQ responde distinto |
 | 3 | Objetos SQL reales (respaldo, staging y SP reales, ajuste del `000`, rotar la clave) | Pendiente; requiere respaldo previo |
 | 4 | Servidor: `.env.production`, servicio NSSM, sitio de IIS, certificado con win-acme | Pendiente |
 | 5 | Puesta en marcha: limpieza, usuarios, prueba de humo, piloto con una agencia, monitoreo | Pendiente |
@@ -63,6 +63,9 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
   - Fallo del SP en la 2.ª agencia → carga en `ERROR`; `reintentar-sp` reprocesa solo las agencias pendientes de esa carga (no
     las de otras cargas que sigan en staging); sin nada pendiente → 409.
   - Una carga a la vez (409), login bloqueado (429), POST sin `X-Requested-With` (403).
+- [x] El SP puede recibir el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO`, opcionales).
+- [x] *Reintentar* procesa solo las agencias de la carga que falló, con su archivo original (en memoria).
+- [x] Logs con fecha (app y uvicorn) y script del servicio `scripts/servicio_nssm.ps1` (rotación de logs con NSSM).
 - [x] Revisar `npm audit` del front: 7 altas, todas en el CLI de `shadcn` (no llegan al navegador); el arreglo rompe compatibilidad, no se aplicó.
 
 ## Ruta de despliegue
@@ -80,8 +83,17 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 - [ ] `git pull`; `pip install -r requirements.txt`; `npm run install:all`; `npm run build`.
 - [ ] Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (hoy no está expuesto, porque el firewall no abre
       el 8001).
-- [ ] Servicio con NSSM (no está instalado): `uvicorn app.main:app --host 127.0.0.1 --port 8001`, **un solo worker**,
-      reinicio automático, logs a archivo con rotación.
+- [ ] Crear `C:\apps\briefingREQ` (hoy no existe: la prueba corre desde `C:\briefREQ\briefingREQ-main`).
+- [ ] Instalar Python 3.13 **para todos los usuarios** (hoy está en el perfil de `OPCWEB`, que la cuenta del servicio
+      no puede leer) y recrear `backend\.venv` con ese Python.
+- [ ] Instalar NSSM (no está instalado) y correr, como administrador,
+      `scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm <ruta>\nssm.exe`. El script:
+      - comprueba los requisitos;
+      - crea el servicio `briefingREQ` con `uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1` y
+        `ENV_FILE=.env.production`, con la cuenta `LocalService`, que solo puede leer la app y escribir en `logs`;
+      - lo configura con reinicio automático, arranque diferido y log en `logs\briefing.log`, rotado a los 10 MB;
+      - al final prueba `/api/health`.
+- [ ] Tarea programada que borre los logs rotados viejos (NSSM no los borra).
 - [ ] Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su reintento.
 - [ ] Crear los usuarios de la app: `python -m scripts.create_user <usuario>`. Borrar el usuario `prueba`.
 
