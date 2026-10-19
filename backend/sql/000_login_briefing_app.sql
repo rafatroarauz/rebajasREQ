@@ -3,6 +3,7 @@
 -- Es idempotente. Orden recomendado:
 --   1) Este script (crea login/usuario; los GRANT se saltan los objetos que aún no existen)
 --   2) 001_usuarios.sql, 002_bitacora_carga.sql, 004_agencia.sql, pruebas/005_prueba_remoto.sql
+--      (producción: 007_staging_real.sql y 008_sp_real.sql)
 --   3) Este script otra vez (ahora sí aplica los GRANT)
 -- Antes de ejecutar: cambia la contraseña de abajo (no la subas a git con el valor real).
 
@@ -42,5 +43,18 @@ IF OBJECT_ID(N'dbo.sp_Briefing_Prueba', 'P') IS NOT NULL
 ELSE PRINT 'Pendiente: dbo.sp_Briefing_Prueba no existe todavía';
 GO
 
+-- Producción (007/008): lo mismo sobre la staging y el SP reales. El SP escribe en dbo.Tbl_Rebaja_Retiro_Equipos y
+-- ejecuta dbo.Usp_Aplicar_Rebaja por encadenamiento de propiedad (todo es de dbo), sin GRANT directo.
+IF OBJECT_ID(N'dbo.Briefing_Staging_Rebaja', 'U') IS NOT NULL
+    GRANT SELECT, INSERT, DELETE ON dbo.Briefing_Staging_Rebaja TO [briefing_app];
+ELSE PRINT 'Pendiente: dbo.Briefing_Staging_Rebaja no existe todavía (007)';
+
+IF OBJECT_ID(N'dbo.sp_Briefing_Aplicar_Rebaja', 'P') IS NOT NULL
+    GRANT EXECUTE ON dbo.sp_Briefing_Aplicar_Rebaja TO [briefing_app];
+ELSE PRINT 'Pendiente: dbo.sp_Briefing_Aplicar_Rebaja no existe todavía (008)';
+GO
+
 -- No se concede nada sobre dbo.Tbl_Rebaja_Retiro_Equipos ni otros objetos de REQ.
--- Para producción, se concedería EXECUTE sobre el SP real y SELECT/INSERT/DELETE sobre su staging, nada más.
+-- Al cerrar la prueba: rotar la contraseña (ALTER LOGIN [briefing_app] WITH PASSWORD = N'...') y quitar lo de prueba:
+--   REVOKE SELECT, INSERT, DELETE ON dbo.Briefing_Prueba_Staging FROM [briefing_app];
+--   REVOKE EXECUTE ON dbo.sp_Briefing_Prueba FROM [briefing_app];
