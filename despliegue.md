@@ -77,6 +77,15 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
       `sql/008_sp_real.sql` (`dbo.sp_Briefing_Aplicar_Rebaja`). Los revisa REQ y los ejecuta un admin.
 - [x] `000_login_briefing_app.sql` ya incluye los GRANT de los objetos reales (EXECUTE del SP; SELECT/INSERT/DELETE de
       la staging) y los REVOKE de los de prueba, comentados.
+- [ ] Prueba controlada del SP real: `sql/pruebas/009_prueba_controlada.sql`, en una ventana acordada con REQ y
+      **antes** de vaciar la staging de prueba con el `006`. Lo que revisa:
+      - que haya un respaldo completo de la BD de menos de 24 h;
+      - que la agencia (SMART LEGAL) tenga las mismas filas en la staging de prueba que en el destino.
+
+      Después hace un respaldo propio, ejecuta el SP como `briefing_app`, mide la duración y verifica:
+      - destino y asignación sin diferencias;
+      - un solo `LoteId`;
+      - `FilaNumero` desde 2.
 - [ ] Correr otra vez el `000` después del 007/008, **rotar la contraseña** de `briefing_app` y quitar los permisos de
       prueba.
 - [ ] `backend/.env.production` en el servidor: `APP_ENV=production`, `COOKIE_SECURE=true`, `JWT_SECRET` nuevo

@@ -119,6 +119,7 @@ Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6,
 | `pruebas/003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
 | `pruebas/005_prueba_remoto.sql` | `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
 | `pruebas/006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
+| `pruebas/009_prueba_controlada.sql` | Prueba del SP real (fase 3.4): reaplica a SMART LEGAL las filas de `Book1.xlsx` (las mismas que cargó REQ el 17/10) y compara el destino y la asignación con un respaldo propio (`Briefing_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
 | `007_staging_real.sql` | **Borrador, sin ejecutar.** `dbo.Briefing_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
 | `008_sp_real.sql` | **Borrador, sin ejecutar.** `dbo.sp_Briefing_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
 
