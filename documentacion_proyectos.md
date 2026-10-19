@@ -183,6 +183,10 @@ para los campos bit/fecha/float y el SP hace la conversión.
 - Se carga todo tal cual viene el Excel, incluidas `IDPERIODO`, `CANAL` y `Abono`.
 - (2026-10-19) No se modifica REQ mientras Briefing esté en pruebas: su carga de rebajas y Briefing conviven.
 
+**Avance y siguiente paso** (2026-10-19): ~40 % del plan hecho. El código está terminado y los scripts SQL reales están
+escritos, pero sin ejecutar. El siguiente paso es un respaldo completo de la BD y el OK de REQ. Detalle en
+«Avance» de `despliegue.md`.
+
 **Pendiente / a decidir**
 - `IDPERIODO`, `CANAL` y `Abono` no existen en `Tbl_Rebaja_Retiro_Equipos`: confirmar si se agregan al destino real o
   si el SP real los descarta. El SP real de producción aún no está definido (`sp_Briefing_Prueba` es solo de prueba).
