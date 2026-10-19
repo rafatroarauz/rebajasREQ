@@ -135,16 +135,54 @@ para los campos bit/fecha/float y el SP hace la conversión.
 (`SI`/`NO` → bit, texto → fecha/float, `FilaNumero`, `LoteId`) y, el 2026-10-19, con la carga grande: el SP tardó
 714 ms, llegaron las 50 449 filas a Destino y ningún valor quedó sin convertir (detalle en `preguntas_req.md`).
 
+**Hallazgos en el servidor** (2026-10-19, solo lectura; detalle en `preguntas_req.md`):
+- **REQ ya carga rebajas**: la app de Retiro de Equipos (.NET, conectada como `sa`) hace lo mismo que Briefing (visto
+  en Query Store):
+  1. `DELETE ... WHERE AGENCIA = @agencia` en `Tbl_Rebaja_Retiro_Equipos`;
+  2. `insert bulk` del Excel, con un `LoteId` por carga, `ArchivoOrigen` y `CargadoPorUsuario`;
+  3. `EXEC dbo.Usp_Aplicar_Rebaja`, sin parámetros, que pasa `APLICA` a 0 y copia `saldo` hacia
+     `Tbl_Asignacion_Retiro_Equipo`, cruzando por `NUMERO_SERIE`.
+
+  La regla es «la última carga de una agencia reemplaza a la anterior». Por esa vía hay 235 387 filas de 6 agencias,
+  del 2026-08-20 al 2026-10-17.
+- **Convivencia** (decisión del responsable, 2026-10-19): REQ no se puede modificar mientras Briefing esté en pruebas,
+  así que las dos cargas conviven. En pruebas no chocan, porque Briefing solo escribe en `Briefing_Prueba_*`. En
+  producción gana la última carga de cada agencia, así que cada agencia debe cargarse por una sola vía. Cuando Briefing
+  entre a producción se podrá cambiar REQ, por ejemplo para retirar su carga.
+- **SP real propuesto**: copiar lo que hace REQ, en una transacción con `TRY/CATCH`:
+  1. `DELETE` de `@Agencia`;
+  2. `INSERT` desde la staging, con un `NEWID()` por ejecución como `LoteId`, archivo y usuario;
+  3. `EXEC Usp_Aplicar_Rebaja`.
+
+  Es idempotente. La app solo tendría que pasar el archivo y el usuario como parámetros.
+- `IDPERIODO`, `CANAL` y `Abono` son columnas de `Tbl_Asignacion_Retiro_Equipo`; la propuesta es que el SP real las descarte.
+- **Infraestructura**:
+  - servidor en `WORKGROUP`;
+  - IIS con un solo sitio (`Default Web Site`, de REQ, con host `pickupec.duckdns.org`), URL Rewrite y ARR con el
+    proxy ya activo;
+  - certificado de Let's Encrypt emitido con win-acme, **sin renovación programada** (vence el 2027-01-12);
+  - el firewall solo abre 80 y 443.
+  Propuesta para Briefing: `briefing.pickupec.duckdns.org` (ya resuelve) en un sitio propio de IIS.
+- **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
+- El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`. El 8001 no está abierto en el firewall; al cerrar la
+  prueba se vuelve a `npm start` (`127.0.0.1`).
+- **Cómo se consulta el servidor**: la cuenta de Windows `OPERACIONES-WEB\OPCWEB` no tiene login en SQL. Con
+  `briefing_app` (`sqlcmd`, clave del `.env`) solo se leen `AppCargas`, `AppUsuarios` y la staging de prueba. Lo demás
+  lo corre el responsable como `sa` en SSMS y deja el resultado en un `.txt` en `C:\briefREQ` (fuera del repo). Solo
+  consultas de lectura.
+
 **Decisiones tomadas** (2026-10-16, pedidas por el responsable):
 - La agencia sale de la columna `AGENCIA` del Excel, no del usuario; un archivo puede traer varias; cualquier usuario
   carga cualquier agencia y el historial es común. `AppUsuarios.Agencia` quedó sin uso.
 - Se carga todo tal cual viene el Excel, incluidas `IDPERIODO`, `CANAL` y `Abono`.
+- (2026-10-19) No se modifica REQ mientras Briefing esté en pruebas: su carga de rebajas y Briefing conviven.
 
 **Pendiente / a decidir**
 - `IDPERIODO`, `CANAL` y `Abono` no existen en `Tbl_Rebaja_Retiro_Equipos`: confirmar si se agregan al destino real o
   si el SP real los descarta. El SP real de producción aún no está definido (`sp_Briefing_Prueba` es solo de prueba).
-- `LoteId` se genera por fila (default `NEWID()`); si el negocio espera un lote por carga, el SP real debe generar uno
-  por ejecución.
+- `LoteId` se genera por fila (default `NEWID()`) en la prueba; las cargas de REQ usan **uno por carga**, así que el SP
+  real debe hacer lo mismo (un `NEWID()` por ejecución, sin cambios en la app).
+- Qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ (pregunta 0 de `preguntas_req.md`).
 - `TIPO_MORA` trae `#N/D` (1 406 filas) y `SALDO` va vacío en 11 406: el SP decide cómo tratarlos. El archivo mezcla 33
   periodos (`IDPERIODO`) y la app no valida que sea uno solo.
 - Convertir en **servicio** (NSSM o tarea programada, un solo worker, puerto 8001), regla de firewall del 8001 si se
