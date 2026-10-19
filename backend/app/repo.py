@@ -9,6 +9,11 @@ def _q(nombre: str) -> str:
     return "[" + nombre.replace("]", "]]") + "]"
 
 
+def ping() -> None:
+    with get_connection() as conn:
+        conn.cursor().execute("SELECT 1").fetchone()
+
+
 def usuario_hash(username: str) -> str | None:
     with get_connection() as conn:
         row = conn.cursor().execute(

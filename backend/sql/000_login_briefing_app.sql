@@ -2,7 +2,7 @@
 -- Lo ejecuta un administrador (sa) en SSMS. NO crea tablas ni SP: eso lo hacen 001/002/004/005.
 -- Es idempotente. Orden recomendado:
 --   1) Este script (crea login/usuario; los GRANT se saltan los objetos que aún no existen)
---   2) 001_usuarios.sql, 002_bitacora_carga.sql, 004_agencia.sql, 005_prueba_remoto.sql
+--   2) 001_usuarios.sql, 002_bitacora_carga.sql, 004_agencia.sql, pruebas/005_prueba_remoto.sql
 --   3) Este script otra vez (ahora sí aplica los GRANT)
 -- Antes de ejecutar: cambia la contraseña de abajo (no la subas a git con el valor real).
 

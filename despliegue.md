@@ -23,21 +23,21 @@ en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en [
       basta (usuarios solo de Cobranza) o si hace falta restringir agencias por usuario.
 
 ## Mejoras de código antes de producción
-- [ ] Límite de intentos en el login (`429` tras N fallos por usuario+IP).
-- [ ] Endpoint `/api/health` (`SELECT 1`), registrado antes de la ruta del SPA.
-- [ ] Con `APP_ENV=production`, desactivar `/docs` y `/openapi.json`.
-- [ ] `npm start` en `127.0.0.1` (detrás del proxy), no `0.0.0.0`.
-- [ ] `backend/.env.production.example` (el `.gitignore` ya lo permite, pero no existe).
-- [ ] Fijar versiones de `requirements.txt`.
-- [ ] Separar los scripts de prueba (`003_prueba_local`, `005_prueba_remoto`, `006_limpiar_prueba`) en `sql/pruebas/`.
-- [ ] Tests (`backend/tests/`, pytest, `repo` falso en memoria):
+- [x] Límite de intentos en el login (`429` tras N fallos por usuario+IP).
+- [x] Endpoint `/api/health` (`SELECT 1`), registrado antes de la ruta del SPA.
+- [x] Con `APP_ENV=production`, desactivar `/docs` y `/openapi.json`.
+- [x] `npm start` en `127.0.0.1` (detrás del proxy), no `0.0.0.0`.
+- [x] `backend/.env.production.example` (el `.gitignore` ya lo permite, pero no existe).
+- [x] Fijar versiones de `requirements.txt`.
+- [x] Separar los scripts de prueba (`003_prueba_local`, `005_prueba_remoto`, `006_limpiar_prueba`) en `sql/pruebas/`.
+- [x] Tests (`backend/tests/`, pytest, `repo` falso en memoria):
   - `excel.analizar` / `excel.leer`: emparejamiento flexible, duplicados, NOT NULL faltante, columnas ignoradas, archivo
     inválido, `MAX_FILAS`.
   - Agencia desde el Excel: fila sin `AGENCIA` → 422; varias agencias → `cargar_staging` recibe solo esas y el SP se
     ejecuta una vez por agencia.
   - Fallo del SP en la 2.ª agencia → carga en `ERROR`; `reintentar-sp` reprocesa las agencias de staging; staging vacía → 409.
   - Una carga a la vez (409), login bloqueado (429), POST sin `X-Requested-With` (403).
-- [ ] Revisar `npm audit` del front.
+- [x] Revisar `npm audit` del front: 7 altas, todas en el CLI de `shadcn` (no llegan al navegador); el arreglo rompe compatibilidad, no se aplicó.
 
 ## Ruta de despliegue
 

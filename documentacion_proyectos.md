@@ -93,7 +93,7 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 - Destino: servidor **Windows Server** que aloja REQ, en carpeta propia (`C:\apps\briefingREQ`). No se toca código ni
   infraestructura de REQ. El `.env` vive solo en el servidor (nunca en git).
 - Pruebas contra la BD de REQ sobre objetos ficticios con nombres propios (`Briefing_Prueba_*`), con un login propio de
-  mínimo privilegio (`briefing_app`), no con `sa`. No ejecutar `003_prueba_local.sql` tal cual en esa BD (hace
+  mínimo privilegio (`briefing_app`), no con `sa`. No ejecutar `sql/pruebas/003_prueba_local.sql` tal cual en esa BD (hace
   `DROP TABLE`). Los scripts 001/002/004 crean `AppUsuarios`/`AppCargas` en la BD: confirmar antes de correrlos.
 - Git desde el servidor: el puerto 22 hacia GitHub está bloqueado, así que el remoto `origin` es **HTTPS** y el push
   usa el Git Credential Manager de Windows (login de GitHub o token personal). El repo es privado.
@@ -114,9 +114,9 @@ Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6,
 |---|---|
 | `000_login_briefing_app.sql` | Login/usuario `briefing_app` con permisos mínimos. Se corre antes y **otra vez después** de crear los objetos (los GRANT se saltan lo que aún no existe). En el repo la clave es el placeholder `CAMBIA_ESTA_CLAVE`: se cambia al ejecutarlo, nunca se commitea. |
 | `001`, `002`, `004` | `dbo.AppUsuarios`, `dbo.AppCargas` (bitácora) y su columna `Agencia`. |
-| `003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
-| `005_prueba_remoto.sql` | `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
-| `006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
+| `pruebas/003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
+| `pruebas/005_prueba_remoto.sql` | `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
+| `pruebas/006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
 
 **Permisos de `briefing_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `Briefing_Prueba_Staging`
 (SELECT/INSERT/DELETE) y EXECUTE en `sp_Briefing_Prueba`. A `Briefing_Prueba_Destino` no tiene acceso directo: lo escribe

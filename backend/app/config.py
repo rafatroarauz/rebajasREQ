@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     JWT_SECRET: str
     JWT_EXPIRE_MINUTES: int = 480
     COOKIE_SECURE: bool = False
+    # Login: tras LOGIN_MAX_INTENTOS fallos (por usuario + IP) se bloquea durante LOGIN_BLOQUEO_MIN minutos
+    LOGIN_MAX_INTENTOS: int = 5
+    LOGIN_BLOQUEO_MIN: int = 15
 
     # App
     APP_ENV: Literal["development", "production"] = "development"
