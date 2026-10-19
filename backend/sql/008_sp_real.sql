@@ -5,7 +5,8 @@
 -- Hace lo mismo que la carga de rebajas de REQ (P0), pero en una sola transacción:
 --   1) DELETE de las rebajas de @Agencia en dbo.Tbl_Rebaja_Retiro_Equipos;
 --   2) INSERT desde dbo.Briefing_Staging_Rebaja, con la conversión de tipos ya verificada con sp_Briefing_Prueba
---      (50 449 filas, 2026-10-19), un LoteId por ejecución, ArchivoOrigen, CargadoPorUsuario y FilaNumero;
+--      (50 449 filas, 2026-10-19), un LoteId por ejecución, ArchivoOrigen, CargadoPorUsuario y FilaNumero (desde 2,
+--      como REQ; la app omite las filas vacías, así que si el Excel las tiene en medio el número puede correrse);
 --      IDPERIODO, CANAL y Abono se descartan (P3); #N/D y saldos vacíos quedan igual que en REQ (P5);
 --   3) EXEC dbo.Usp_Aplicar_Rebaja (de REQ, sin parámetros; no se modifica).
 -- Si algo falla, se deshace todo (también lo de Usp_Aplicar_Rebaja) y el error llega a la app con THROW.
@@ -59,7 +60,7 @@ BEGIN
                TRY_CONVERT(DATE, LEFT(FECHA_PAGO, 10)),
                Gestion_Agencia, AGENCIA, OBS_FINAL,
                @Ahora, @Lote, @Archivo,
-               ROW_NUMBER() OVER (ORDER BY Id),
+               ROW_NUMBER() OVER (ORDER BY Id) + 1,   -- fila del Excel (la 1 son los títulos), como REQ
                @Usuario,
                TRY_CONVERT(FLOAT, saldo)
         FROM dbo.Briefing_Staging_Rebaja
