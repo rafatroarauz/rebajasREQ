@@ -10,8 +10,8 @@ Ruta crítica: 0 → 1 → 3 → 4 → 5. La fase 2 avanza en paralelo con la 3,
 | Fase | Qué | Estado (2026-10-19) |
 |---|---|---|
 | 0 | Datos del servidor en solo lectura (duración del SP, Destino, conteos) | ✅ Hecha |
-| 1 | Decisiones de REQ y TI ([preguntas_req.md](preguntas_req.md)) | 🔶 Pregunta 0 aclarada; propuestas listas para P1–P4 y P7–P10, a confirmar; faltan las respuestas |
-| 2 | Código según las respuestas: archivo y usuario al SP, aviso de varios `IDPERIODO`, logs con rotación, script de NSSM | Pendiente |
+| 1 | Decisiones de REQ y TI ([preguntas_req.md](preguntas_req.md)) | 🔶 P0 aclarada; P2–P5 con datos de la BD (2026-10-19) que respaldan las propuestas; faltan las respuestas |
+| 2 | Código según las respuestas: archivo y usuario al SP, timeouts con margen (~300 s), logs con rotación, script de NSSM | Pendiente |
 | 3 | Objetos SQL reales (respaldo, staging y SP reales, ajuste del `000`, rotar la clave) | Pendiente; requiere respaldo previo |
 | 4 | Servidor: `.env.production`, servicio NSSM, sitio de IIS, certificado con win-acme | Pendiente |
 | 5 | Puesta en marcha: limpieza, usuarios, prueba de humo, piloto con una agencia, monitoreo | Pendiente |
@@ -41,8 +41,9 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 - [ ] **Staging real**: nombre, columnas y tipos; columna de agencia (`STAGING_COLUMNA_AGENCIA`).
 - [ ] `IDPERIODO`, `CANAL` y `Abono`: propuesta, que el SP los descarte (son de la asignación). A confirmar.
 - [ ] `LoteId`: uno por carga, como REQ (propuesta). Lo genera el SP con un `NEWID()` por ejecución.
-- [ ] Datos sucios (`TIPO_MORA = #N/D`, `SALDO` vacío) y archivos con varios `IDPERIODO`: ¿los trata el SP o la app
-      debe rechazarlos o avisar?
+- [ ] Datos sucios (`TIPO_MORA = #N/D`, `SALDO` vacío): REQ ya los acepta en todas sus agencias. Propuesta: el SP
+      los guarda tal cual, como REQ. Varios `IDPERIODO` en un archivo es lo normal (la asignación tiene 33), así que
+      la app no avisa.
 - [ ] **Quién carga qué**: hoy cualquier usuario puede escribir cualquier agencia y el historial es común. Decidir si
       basta (usuarios solo de Cobranza) o si hace falta restringir agencias por usuario.
 
@@ -110,7 +111,8 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 - [ ] Quitar la columna `AppUsuarios.Agencia` (sin uso desde el 2026-10-16) o reutilizarla si se restringe por agencia.
 - [ ] Ya con REQ modificable: retirar su carga de rebajas o coordinarla con Briefing. Proponer a REQ las mejoras a
       `Usp_Aplicar_Rebaja` (detalle en la pregunta 1 de [preguntas_req.md](preguntas_req.md)): que devuelva `APLICA` a 1,
-      que no borre el saldo con vacíos y que cruce también por `CONTRATO`.
+      que no borre el saldo con vacíos, que cruce también por `CONTRATO` (y por agencia: 3 695 series están en más de
+      una) y un índice por `NUMERO_SERIE` en `Tbl_Asignacion_Retiro_Equipo`.
 
 ### Flujo de trabajo (git)
 - [ ] Ramas + Pull Requests (la protección de `main` queda para más adelante).
