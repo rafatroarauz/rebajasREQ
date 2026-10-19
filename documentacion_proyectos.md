@@ -132,7 +132,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
 `CANAL`, `CONTRATO`, `NUMERO_SERIE`, `TIPO`, `ESTADO_PRODUCTO`, `TIPO_MORA`, `SALDO`, `APLICA` (1/0), `PAGO` (1 o vacío),
 `FECHA_PAGO`, `Abono`, `Gestion_Agencia`, `AGENCIA`, `OBS_FINAL`. Se subió completo (50 449 filas, estado OK en
 `AppCargas`, con la agencia leída del Excel). La conversión de tipos hacia Destino se verificó con un archivo de 3 filas
-(`SI`/`NO` → bit, texto → fecha/float, `FilaNumero`, `LoteId`); falta revisar en Destino el resultado de la carga grande.
+(`SI`/`NO` → bit, texto → fecha/float, `FilaNumero`, `LoteId`) y, el 2026-10-19, con la carga grande: el SP tardó
+714 ms, llegaron las 50 449 filas a Destino y ningún valor quedó sin convertir (detalle en `preguntas_req.md`).
 
 **Decisiones tomadas** (2026-10-16, pedidas por el responsable):
 - La agencia sale de la columna `AGENCIA` del Excel, no del usuario; un archivo puede traer varias; cualquier usuario
