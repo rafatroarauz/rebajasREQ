@@ -73,9 +73,12 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 ### A) Producción (servidor `OPERACIONES-WEB`, `C:\apps\briefingREQ`)
 - [ ] Respaldo de la BD y confirmación con REQ antes de crear objetos reales. ⚠️ El último completo es del 2026-07-28 y
       el log (modelo FULL sin respaldos de log) ocupa 14,7 GB: avisar a quien administre la BD.
-- [ ] Staging y SP reales creados por REQ (ver decisiones pendientes).
-- [ ] Ajustar `000_login_briefing_app.sql` a los objetos reales (EXECUTE del SP real; SELECT/INSERT/DELETE en la staging
-      real) y **rotar la contraseña** de `briefing_app`.
+- [ ] Staging y SP reales: borradores en `sql/007_staging_real.sql` (`dbo.Briefing_Staging_Rebaja`) y
+      `sql/008_sp_real.sql` (`dbo.sp_Briefing_Aplicar_Rebaja`). Los revisa REQ y los ejecuta un admin.
+- [x] `000_login_briefing_app.sql` ya incluye los GRANT de los objetos reales (EXECUTE del SP; SELECT/INSERT/DELETE de
+      la staging) y los REVOKE de los de prueba, comentados.
+- [ ] Correr otra vez el `000` después del 007/008, **rotar la contraseña** de `briefing_app` y quitar los permisos de
+      prueba.
 - [ ] `backend/.env.production` en el servidor: `APP_ENV=production`, `COOKIE_SECURE=true`, `JWT_SECRET` nuevo
       (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), `FRONTEND_ORIGIN` real, nombres reales de staging/SP.
       Nunca copiar el `.env` de pruebas ni subirlo a git.
