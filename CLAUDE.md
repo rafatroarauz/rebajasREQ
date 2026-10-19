@@ -6,7 +6,9 @@ Reglas de trabajo:
 - Este repo es solo Briefing (FastAPI + pyodbc + openpyxl; React/TS con Vite). Se procesa `.xlsx`, nunca CSV.
 - La agencia de cada fila sale de la columna `AGENCIA` del Excel (no del usuario) y la carga reemplaza solo las agencias del archivo.
 - «bajas» = insumo de Asignación; «rebajas» = lo que sube la agencia en Briefing (el front dice «rebajas»).
-- No tocar código ni infraestructura de REQ. Pruebas solo sobre objetos `Briefing_Prueba_*`; no correr `backend/sql/003_prueba_local.sql` tal cual en la BD de REQ (hace `DROP TABLE`).
+- No tocar código ni infraestructura de REQ. Pruebas solo sobre objetos `Briefing_Prueba_*`; no correr `backend/sql/pruebas/003_prueba_local.sql` tal cual en la BD de REQ (hace `DROP TABLE`). Todo lo de `sql/pruebas/` es solo para pruebas.
+- Tests: `cd backend && .venv/Scripts/python -m pytest tests` (sin BD; `repo` falso en `tests/conftest.py`). Córrelos antes de cada commit de backend.
+- `npm start` escucha solo en `127.0.0.1:8001` (detrás del proxy). Para entrar desde otro equipo durante una prueba, usar uvicorn con `--host 0.0.0.0` a mano.
 - `backend/.env` vive solo en el servidor; nunca commitearlo ni mostrar credenciales. Los scripts SQL llevan solo placeholders (p. ej. `CAMBIA_ESTA_CLAVE`).
 - La app corre con el login `briefing_app` (mínimo privilegio), no con `sa`. Los scripts SQL los ejecuta un admin en SSMS: Claude muestra el SQL y espera el OK, no corre DDL por su cuenta.
 - Estado de la prueba en el servidor, decisiones y pendientes: sección «Estado de la prueba» de `documentacion_proyectos.md`.

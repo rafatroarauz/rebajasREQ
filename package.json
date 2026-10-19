@@ -7,6 +7,6 @@
     "dev:back": "cd backend && .venv\\Scripts\\python -m uvicorn app.main:app --reload --port 8001",
     "demo": "node scripts/demo.mjs",
     "build": "npm run build --prefix frontend",
-    "start": "cd backend && .venv\\Scripts\\python -m uvicorn app.main:app --host 0.0.0.0 --port 8001"
+    "start": "cd backend && .venv\\Scripts\\python -m uvicorn app.main:app --host 127.0.0.1 --port 8001"
   }
 }

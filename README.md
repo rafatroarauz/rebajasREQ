@@ -34,16 +34,39 @@ pendiente están en [documentacion_proyectos.md](documentacion_proyectos.md).
 ```bash
 cp backend/.env.example backend/.env      # BD, STAGING_TABLA, SP_RETIRO, JWT_SECRET
 # en la base, en orden: backend/sql/001_usuarios.sql, 002_bitacora_carga.sql, 004_agencia.sql
-# (003_prueba_local.sql es SOLO para una base de pruebas: recrea staging y un SP de ejemplo)
-# Prueba contra la BD de REQ (objetos Briefing_Prueba_*): 000_login_briefing_app.sql (login de mínimo privilegio, se
-# ejecuta antes y después de crear los objetos), 005_prueba_remoto.sql (staging/destino/SP de prueba, re-ejecutable) y
-# 006_limpiar_prueba.sql (vacía los datos de la prueba). Los ejecuta un admin; la app corre con el login de la 000.
+# Los scripts de prueba viven aparte, en backend/sql/pruebas/ (NUNCA en producción):
+#   003_prueba_local.sql: SOLO para una base local (hace DROP: recrea staging y un SP de ejemplo).
+#   005_prueba_remoto.sql: staging, destino y SP de prueba en la BD de REQ (objetos Briefing_Prueba_*, re-ejecutable).
+#   006_limpiar_prueba.sql: vacía los datos de la prueba.
+# 000_login_briefing_app.sql crea el login de mínimo privilegio; se ejecuta antes y después de crear los objetos.
+# Los scripts los ejecuta un admin; la app corre con el login de la 000.
 cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt
 .venv/Scripts/python -m scripts.create_user <usuario>
 cd .. && npm run install:all
 npm run dev:back     # :8001
 npm run dev:front    # :5174
 ```
-Producción: `npm run build && npm start` (FastAPI sirve el front en :8001), detrás de HTTPS, `APP_ENV=production`.
+Producción: `npm run build && npm start`. FastAPI sirve el front en `127.0.0.1:8001` (solo local, detrás del proxy
+HTTPS), con `ENV_FILE=.env.production` creado desde `backend/.env.production.example` y `APP_ENV=production`. En ese
+modo no se publican `/docs` ni `/openapi.json`, y la app no arranca si `COOKIE_SECURE=false` o si `JWT_SECRET` es débil.
+
+- **Monitoreo**: `GET /api/health` es público y no devuelve datos. Responde 200 `{"ok": true}` si llega a la BD y 503 si no.
+- **Login**: después de `LOGIN_MAX_INTENTOS` fallos (5) por usuario + IP en `LOGIN_BLOQUEO_MIN` minutos (15) responde
+  `429` con `Retry-After`. El contador vive en memoria (un solo worker) y se reinicia al reiniciar el servicio. Detrás
+  del proxy, uvicorn toma la IP real de `X-Forwarded-For` (confía en `127.0.0.1`); el proxy tiene que enviar ese header.
+
+## Tests
+```bash
+cd backend && .venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m pytest tests
+```
+No necesitan SQL Server ni `.env`: `tests/conftest.py` fija la configuración y reemplaza `app.repo` por un falso en
+memoria. Cubren `excel.leer` y `excel.analizar`, la agencia tomada del Excel (filas sin agencia, varias agencias, SP por
+agencia), el fallo del SP con su reintento, una carga a la vez, el límite de intentos del login, CSRF, `/api/health` y
+que la documentación no se publique en producción.
+
+`requirements.txt` fija las versiones exactas. Para actualizar una, se cambia, se corren los tests y se commitea.
+`npm audit` del front reporta 7 vulnerabilidades altas (`braces`/`fast-glob`) dentro del CLI de `shadcn`. El front solo
+importa su CSS, así que ese código no llega al navegador. El arreglo (`--force`) rompe compatibilidad: no se aplicó.
 
 Despliegue y mejoras pendientes: [despliegue.md](despliegue.md).
