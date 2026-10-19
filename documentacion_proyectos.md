@@ -191,8 +191,10 @@ para los campos bit/fecha/float y el SP hace la conversión.
   así que es lo normal y la app no lo valida.
 - Timeouts con margen (~300 s) en `SP_TIMEOUT_SECONDS` y en el proxy: la versión anterior de `Usp_Aplicar_Rebaja`
   (hasta el 2026-10-09) tardaba ~117 s; la actual, ~2 s. Datos de la carga de REQ en `preguntas_req.md`.
-- Convertir en **servicio** (NSSM o tarea programada, un solo worker, puerto 8001), regla de firewall del 8001 si se
-  accede desde otros equipos (hoy no hay) y HTTPS con `APP_ENV=production` y `COOKIE_SECURE=true`.
+- Convertir en **servicio** con `scripts/servicio_nssm.ps1` (ya escrito; NSSM, un solo worker, `127.0.0.1:8001`,
+  cuenta `LocalService`). Antes hay que instalar NSSM y Python para todos los usuarios (hoy está en el perfil de
+  `OPCWEB`), y crear `C:\apps\briefingREQ`, que aún no existe: la prueba corre desde `C:\briefREQ\briefingREQ-main`.
+  Falta además HTTPS con `APP_ENV=production` y `COOKIE_SECURE=true`.
 - Seguridad: ahora cualquier usuario puede escribir datos de cualquier agencia; evaluar si hace falta restringirlo.
 - Pasar de `briefing_app` de prueba a permisos sobre el SP/staging reales (solo EXECUTE y SELECT/INSERT/DELETE, nada más)
   y rotar la contraseña del login al cerrar la prueba.

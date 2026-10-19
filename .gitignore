@@ -12,6 +12,7 @@ __pycache__/
 graphify-out/
 *.xlsx
 *.log
+logs/
 .vite/
 tempCodeRunnerFile*
 
