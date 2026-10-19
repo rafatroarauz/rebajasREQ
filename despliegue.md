@@ -1,58 +1,83 @@
 # Despliegue y mejoras pendientes de Briefing
 
-Resultado de la auditoría técnica. Marca cada casilla al completarla. Contexto del ecosistema en
-[documentacion_proyectos.md](documentacion_proyectos.md) y funcionamiento en [README.md](README.md).
+Resultado de la auditoría técnica, actualizado con la prueba en el servidor y las decisiones del 2026-10-16 (la agencia
+sale de la columna `AGENCIA` del Excel). Marca cada casilla al completarla. Contexto del ecosistema y estado de la prueba
+en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en [README.md](README.md).
+
+## Ya hecho (prueba en `OPERACIONES-WEB`, 2026-10-16)
+- [x] App corriendo con `npm start` en `:8001` contra la BD `Asignacion_Retiro_eq`, sobre objetos `Briefing_Prueba_*`.
+- [x] Login SQL de mínimo privilegio `briefing_app` (`000_login_briefing_app.sql`), sin permisos sobre objetos de REQ.
+- [x] `001`, `002`, `004` y `005_prueba_remoto.sql` ejecutados; carga real de 50 449 filas en estado OK.
+- [x] Git del servidor por HTTPS con Git Credential Manager (el puerto 22 está bloqueado).
+
+## Decisiones de negocio pendientes (bloquean producción)
+- [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Acordar con REQ el contrato:
+      recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para *todas* las
+      agencias que haya en staging, no solo la que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
+- [ ] **Staging real**: nombre, columnas y tipos; columna de agencia (`STAGING_COLUMNA_AGENCIA`).
+- [ ] `IDPERIODO`, `CANAL` y `Abono`: ¿se agregan a `Tbl_Rebaja_Retiro_Equipos` o el SP los descarta?
+- [ ] `LoteId`: ¿uno por fila (hoy, `NEWID()`) o uno por carga?
+- [ ] Datos sucios (`TIPO_MORA = #N/D`, `SALDO` vacío) y archivos con varios `IDPERIODO`: ¿los trata el SP o la app
+      debe rechazarlos o avisar?
+- [ ] **Quién carga qué**: hoy cualquier usuario puede escribir cualquier agencia y el historial es común. Decidir si
+      basta (usuarios solo de Cobranza) o si hace falta restringir agencias por usuario.
+
+## Mejoras de código antes de producción
+- [ ] Límite de intentos en el login (`429` tras N fallos por usuario+IP).
+- [ ] Endpoint `/api/health` (`SELECT 1`), registrado antes de la ruta del SPA.
+- [ ] Con `APP_ENV=production`, desactivar `/docs` y `/openapi.json`.
+- [ ] `npm start` en `127.0.0.1` (detrás del proxy), no `0.0.0.0`.
+- [ ] `backend/.env.production.example` (el `.gitignore` ya lo permite, pero no existe).
+- [ ] Fijar versiones de `requirements.txt`.
+- [ ] Separar los scripts de prueba (`003_prueba_local`, `005_prueba_remoto`, `006_limpiar_prueba`) en `sql/pruebas/`.
+- [ ] Tests (`backend/tests/`, pytest, `repo` falso en memoria):
+  - `excel.analizar` / `excel.leer`: emparejamiento flexible, duplicados, NOT NULL faltante, columnas ignoradas, archivo
+    inválido, `MAX_FILAS`.
+  - Agencia desde el Excel: fila sin `AGENCIA` → 422; varias agencias → `cargar_staging` recibe solo esas y el SP se
+    ejecuta una vez por agencia.
+  - Fallo del SP en la 2.ª agencia → carga en `ERROR`; `reintentar-sp` reprocesa las agencias de staging; staging vacía → 409.
+  - Una carga a la vez (409), login bloqueado (429), POST sin `X-Requested-With` (403).
+- [ ] Revisar `npm audit` del front.
 
 ## Ruta de despliegue
 
-### A) Producción (servidor Windows de REQ, `C:\apps\briefingREQ`)
-- [ ] Resolver antes los puntos «Antes de producción» de la sección de mejoras (tests, usuario SQL acotado, SP que filtre por agencia).
-- [ ] Crear `backend/.env.production` en el servidor: `APP_ENV=production`, `COOKIE_SECURE=true`, `JWT_SECRET` nuevo
-      (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), `FRONTEND_ORIGIN` real. Nunca copiar el `.env` de pruebas ni subirlo a git.
-- [ ] Respaldo de la BD de REQ y confirmación con su equipo antes de crear objetos.
-- [ ] Ejecutar en la BD solo `001_usuarios.sql`, `002_bitacora_carga.sql` y `004_agencia.sql`. **Nunca `003_prueba_local.sql`** (hace `DROP TABLE`).
-- [ ] `git clone` en `C:\apps\briefingREQ`; `python -m venv .venv`; `pip install -r requirements.txt`; `npm run install:all`; `npm run build`.
-- [ ] Instalar ODBC Driver 18 y abrir el puerto hacia SQL Server (o usar `DB_CONNECTION_STRING`; certificado válido con `DB_TRUST_SERVER_CERTIFICATE=no`).
-- [ ] Registrar el servicio con NSSM: `uvicorn app.main:app --host 127.0.0.1 --port 8001`, **un solo worker**, reinicio automático, logs a archivo con rotación.
-- [ ] Prueba de humo con una staging ficticia (`Briefing_Prueba_*`): vista previa → carga → SP → historial, más un caso de fallo del SP y su reintento.
-- [ ] Crear los usuarios de cada agencia: `python -m scripts.create_user <usuario> <agencia>`.
+### A) Producción (servidor `OPERACIONES-WEB`, `C:\apps\briefingREQ`)
+- [ ] Respaldo de la BD y confirmación con REQ antes de crear objetos reales.
+- [ ] Staging y SP reales creados por REQ (ver decisiones pendientes).
+- [ ] Ajustar `000_login_briefing_app.sql` a los objetos reales (EXECUTE del SP real; SELECT/INSERT/DELETE en la staging
+      real) y **rotar la contraseña** de `briefing_app`.
+- [ ] `backend/.env.production` en el servidor: `APP_ENV=production`, `COOKIE_SECURE=true`, `JWT_SECRET` nuevo
+      (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), `FRONTEND_ORIGIN` real, nombres reales de staging/SP.
+      Nunca copiar el `.env` de pruebas ni subirlo a git.
+- [ ] Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `Briefing_Prueba_*`.
+- [ ] `git pull`; `pip install -r requirements.txt`; `npm run install:all`; `npm run build`.
+- [ ] Servicio con NSSM: `uvicorn app.main:app --host 127.0.0.1 --port 8001`, **un solo worker**, reinicio automático,
+      logs a archivo con rotación.
+- [ ] Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su reintento.
+- [ ] Crear los usuarios de la app: `python -m scripts.create_user <usuario>`. Borrar el usuario `prueba`.
 
 ### B) Dominio web
 - [ ] Elegir el nombre (p. ej. `briefing.<dominio-corporativo>`) y pedir a TI el registro DNS hacia el servidor.
-- [ ] Proxy inverso (IIS con URL Rewrite + ARR, o nginx) hacia `127.0.0.1:8001`; exponer solo el 443.
-- [ ] Certificado TLS (PKI interna o de la empresa; Let's Encrypt si el servidor es público). Redirigir 80 → 443 y activar HSTS.
+- [ ] Proxy inverso (IIS con URL Rewrite + ARR) hacia `127.0.0.1:8001`; exponer solo el 443.
+- [ ] Certificado TLS (PKI interna o de la empresa). Redirigir 80 → 443 y activar HSTS.
 - [ ] Ajustar `FRONTEND_ORIGIN` al dominio final y mantener `COOKIE_SECURE=true`.
-- [ ] Subir los límites de tamaño y de espera del proxy según `MAX_UPLOAD_MB` y la duración del SP.
-- [ ] Restringir el acceso por IP o VPN si solo las agencias deben entrar.
+- [ ] Subir los límites del proxy: tamaño (`MAX_UPLOAD_MB`; el Excel real pesa ~4 MB) y espera (duración del SP × agencias).
+- [ ] Restringir el acceso por IP o VPN si solo Cobranza/agencias deben entrar.
 
-### C) Integración segura con la BD de REQ
-- [ ] Login SQL dedicado y mínimo: `INSERT/DELETE` en staging, `EXEC` del SP, `SELECT/INSERT/UPDATE` en `AppUsuarios` y `AppCargas`. Sin `db_owner`.
-- [ ] Revisar con REQ el SP: filtra por `@Agencia`, es idempotente y usa `TRY/CATCH` con `THROW`. Documentar el contrato.
-- [ ] Piloto con una sola agencia en una ventana acordada.
-- [ ] Monitoreo: alerta si `AppCargas` tiene `ERROR` o cargas `EN_PROCESO` demasiado tiempo; revisar logs las primeras 24 h; respaldo de las tablas `App*`.
-- [ ] Plan de reversa: parar el servicio y reglas claras para restaurar staging.
+### C) Puesta en marcha
+- [ ] Piloto con una sola agencia en una ventana acordada; revisar el resultado en `Tbl_Rebaja_Retiro_Equipos`.
+- [ ] Monitoreo: tarea programada contra `/api/health`; alerta si `AppCargas` tiene `ERROR` o cargas `EN_PROCESO`
+      demasiado tiempo; revisar logs las primeras 24 h; respaldo de las tablas `App*`.
+- [ ] Plan de reversa: parar el servicio y reglas claras para restaurar staging/destino.
 
-## Mejoras pendientes
-
-### Antes de producción
-- [ ] Tests: `excel.analizar`, aislamiento por agencia (una agencia no ve ni pisa lo de otra) y fallo del SP con reintento.
-- [ ] Usuario SQL de mínimos privilegios (ver C).
-- [ ] Verificar que el SP filtre por `@Agencia` y sea idempotente (la staging es compartida entre agencias).
-- [ ] Límite de intentos en el login (no se vio en el código revisado).
-
-### Después de salir
-- [ ] Bloqueo de «una carga a la vez» en la BD (`sp_getapplock` o `Estado='EN_PROCESO'`) en vez de `threading.Lock`, para no depender del worker único.
-- [ ] Endpoint `/health`.
-- [ ] Logs con rotación y alertas sobre `AppCargas`.
-- [ ] Fijar versiones de `requirements.txt` y auditar dependencias.
+## Después de salir
+- [ ] Bloqueo de «una carga a la vez» en la BD (`sp_getapplock`) en vez de `threading.Lock`.
+- [ ] Carga asíncrona con estado en BD y polling si el SP tarda (evita timeouts del proxy).
 - [ ] Política de contraseñas y expiración de usuarios.
-- [ ] Separar `003_prueba_local.sql` de los scripts de producción (carpeta aparte).
-- [ ] Carga asíncrona con estado en BD y polling si el SP tarda (como en Asignación), para evitar timeouts del proxy.
+- [ ] Quitar la columna `AppUsuarios.Agencia` (sin uso desde el 2026-10-16) o reutilizarla si se restringe por agencia.
 
 ### Flujo de trabajo (git)
-- [ ] Ramas + Pull Requests y protección de `main`.
-- [ ] Commits pequeños y por tema.
+- [ ] Ramas + Pull Requests (la protección de `main` queda para más adelante).
 - [ ] CI con GitHub Actions: lint, tests y build.
 - [ ] Tags de versión (`v0.1.0`) y `CHANGELOG`.
 - [ ] Dependabot y escaneo de secretos (`gitleaks`).
-- [ ] Ordenar el repo padre `Documents\Claro` (repos independientes, sin anidar) e integrar la rama `enma` de Asignación con `rafa`.
