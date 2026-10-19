@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     STAGING_COLUMNA_AGENCIA: str = "Agencia"
     # Parámetro del SP con la agencia a procesar; vacío = el SP no recibe parámetro
     SP_RETIRO_PARAM_AGENCIA: str = "@Agencia"
+    # Parámetros del SP con el nombre del archivo y el usuario que carga; vacío = el SP no los recibe
+    SP_RETIRO_PARAM_ARCHIVO: str = ""
+    SP_RETIRO_PARAM_USUARIO: str = ""
     SP_TIMEOUT_SECONDS: int = 0  # 0 = sin límite
     MAX_UPLOAD_MB: int = 25
     MAX_FILAS: int = 200_000
@@ -64,7 +67,7 @@ class Settings(BaseSettings):
             raise ValueError(f"{info.field_name} no es un nombre de columna válido")
         return v.strip("[]")
 
-    @field_validator("SP_RETIRO_PARAM_AGENCIA")
+    @field_validator("SP_RETIRO_PARAM_AGENCIA", "SP_RETIRO_PARAM_ARCHIVO", "SP_RETIRO_PARAM_USUARIO")
     @classmethod
     def validar_param(cls, v: str, info) -> str:
         if not re.fullmatch(r"(@\w+)?", v):

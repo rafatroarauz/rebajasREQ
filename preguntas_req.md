@@ -77,8 +77,8 @@ tablas tiene triggers.
 3. `EXEC dbo.Usp_Aplicar_Rebaja`.
 
 Así es idempotente: el reintento vuelve a reemplazar la agencia. Para llenar `ArchivoOrigen` y `CargadoPorUsuario`, la
-app debe pasar el archivo y el usuario como parámetros. Es un cambio chico en `routers/carga.py` y `repo.py`, con dos
-variables de nombre de parámetro como `SP_RETIRO_PARAM_AGENCIA`.
+app le pasa el archivo y el usuario como parámetros: ya está hecho, con `SP_RETIRO_PARAM_ARCHIVO` y
+`SP_RETIRO_PARAM_USUARIO`, vacíos por defecto (el SP de prueba no los recibe).
 
 Lo que hace `dbo.Usp_Aplicar_Rebaja` (sin parámetros; es de REQ, no se toca):
 1. Pasa `APLICA` a 0 en `Tbl_Asignacion_Retiro_Equipo` cuando la rebaja trae `APLICA = 0`.

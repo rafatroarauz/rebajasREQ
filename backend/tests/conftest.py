@@ -38,6 +38,7 @@ class RepoFalso:
         self.cargas: dict[int, dict] = {}
         self.staging: list[tuple[list[str], list[str], list[list]]] = []  # (agencias, columnas, filas)
         self.sp: list[str] = []
+        self.sp_args: list[tuple[str, str, str]] = []  # (agencia, archivo, usuario)
         self.sp_falla: set[str] = set()
         self.en_staging: list[str] = []
         self.bd_caida = False
@@ -59,8 +60,9 @@ class RepoFalso:
     def agencias_en_staging(self):
         return self.en_staging
 
-    def ejecutar_sp(self, agencia):
+    def ejecutar_sp(self, agencia, archivo, usuario):
         self.sp.append(agencia)
+        self.sp_args.append((agencia, archivo, usuario))
         if agencia in self.sp_falla:
             raise RuntimeError(f"error del SP con {agencia}")
 
@@ -73,6 +75,9 @@ class RepoFalso:
     def finalizar_carga(self, id_, error, duracion_sp_ms):
         self.cargas[id_].update(Estado="ERROR" if error else "OK", Error=error)
 
+    def ultimo_archivo(self):
+        return next((c["Archivo"] for _, c in sorted(self.cargas.items(), reverse=True) if c["Filas"] is not None), None)
+
     def historial(self, limite=20):
         return [{"Id": k, **v} for k, v in sorted(self.cargas.items(), reverse=True)][:limite]
 
@@ -81,7 +86,7 @@ class RepoFalso:
 def falso(monkeypatch):
     f = RepoFalso()
     for nombre in ("ping", "usuario_hash", "columnas_staging", "cargar_staging", "agencias_en_staging",
-                   "ejecutar_sp", "iniciar_carga", "finalizar_carga", "historial"):
+                   "ejecutar_sp", "iniciar_carga", "finalizar_carga", "ultimo_archivo", "historial"):
         monkeypatch.setattr(repo, nombre, getattr(f, nombre))
     auth._fallos.clear()
     return f

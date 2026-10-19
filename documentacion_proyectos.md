@@ -154,7 +154,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
   2. `INSERT` desde la staging, con un `NEWID()` por ejecución como `LoteId`, archivo y usuario;
   3. `EXEC Usp_Aplicar_Rebaja`.
 
-  Es idempotente. La app solo tendría que pasar el archivo y el usuario como parámetros.
+  Es idempotente. La app ya puede pasarle el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO` y
+  `SP_RETIRO_PARAM_USUARIO`, vacíos por defecto).
 - `IDPERIODO`, `CANAL` y `Abono` son columnas de `Tbl_Asignacion_Retiro_Equipo`; la propuesta es que el SP real las descarte.
 - **Infraestructura**:
   - servidor en `WORKGROUP`;
