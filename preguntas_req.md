@@ -85,6 +85,12 @@ Lo que hace `dbo.Usp_Aplicar_Rebaja` (sin parámetros; es de REQ, no se toca):
 1. Pasa `APLICA` a 0 en `Tbl_Asignacion_Retiro_Equipo` cuando la rebaja trae `APLICA = 0`.
 2. Copia `saldo` de la rebaja a la asignación en las filas con `APLICA = 1`. Esto se agregó el 2026-10-16 a las 20:10.
 
+Definición revisada el 2026-10-19 (`sp_helptext`). Son solo esos dos `UPDATE`, con SQL estático y sin transacción ni
+`TRY/CATCH` propios. Por eso el SP real (`008_sp_real.sql`) puede llamarlo dentro de su transacción y ejecutarlo
+por encadenamiento de propiedad.
+
+Confirmado en el código: el segundo `UPDATE` copia `rg.saldo` aunque venga vacío.
+
 Observaciones para cuando se pueda cambiar REQ:
 - Cruza solo por `NUMERO_SERIE` y recorre todas las rebajas en cada ejecución.
 - Nunca devuelve `APLICA` a 1: si una agencia corrige su Excel, la asignación sigue en 0.
