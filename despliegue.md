@@ -9,6 +9,7 @@ en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en [
 - [x] Login SQL de mínimo privilegio `briefing_app` (`000_login_briefing_app.sql`), sin permisos sobre objetos de REQ.
 - [x] `001`, `002`, `004` y `005_prueba_remoto.sql` ejecutados; carga real de 50 449 filas en estado OK.
 - [x] Git del servidor por HTTPS con Git Credential Manager (el puerto 22 está bloqueado).
+- [x] Verificado en Destino el resultado de la carga grande (2026-10-19): 50 449 filas, tipos convertidos, SP de 714 ms.
 
 ## Decisiones de negocio pendientes (bloquean producción)
 Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](preguntas_req.md).

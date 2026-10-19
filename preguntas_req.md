@@ -1,7 +1,7 @@
 # Preguntas abiertas para salir a producción (Briefing)
 
 Decisiones que bloquean el paso a producción (fase 3 de [despliegue.md](despliegue.md)). Cada pregunta trae su contexto
-y una recomendación. Las marcas **[DATO SERVIDOR]** se completan desde `OPERACIONES-WEB` (ver la sección final).
+y una recomendación. Los datos medidos en `OPERACIONES-WEB` están en la sección final.
 Cuando llegue una respuesta, se anota en **Respuesta** y se pasa a `documentacion_proyectos.md` / `despliegue.md`.
 
 ## Para REQ y el negocio
@@ -14,7 +14,7 @@ solo para la que falló.
 - ¿Procesa solo la agencia del parámetro?
 - ¿Se puede ejecutar dos veces con los mismos datos sin duplicar ni romper nada (idempotente)?
 - ¿Usa `TRY/CATCH` con `THROW`, para que un error llegue a la app?
-- Duración del SP de prueba con 50 449 filas: **[DATO SERVIDOR]**. ¿Cuánto se espera del real?
+- Duración del SP de prueba con 50 449 filas: **714 ms** (carga completa ~3,7 s). ¿Cuánto se espera del real?
 
 **Recomendación:** que el SP sea idempotente: borra y vuelve a insertar las filas de esa agencia, o hace un `MERGE`
 por `CONTRATO` + `NUMERO_SERIE`, dentro de una transacción.
@@ -44,9 +44,9 @@ revertir una carga completa?
 En el Excel real hay:
 - `TIPO_MORA = #N/D`: 1 406 filas;
 - `SALDO` vacío: 11 406 filas;
-- 33 `IDPERIODO` distintos en un mismo archivo.
+- 33 `IDPERIODO` distintos en un mismo archivo (de `202401` a `202609`).
 
-Cifras de la revisión del 16/10: **[DATO SERVIDOR: confirmar]**.
+Cifras confirmadas en staging el 2026-10-19. Hoy el SP de prueba deja `#N/D` tal cual y el `SALDO` vacío como `NULL`.
 - ¿Los limpia el SP (por ejemplo `#N/D` → `NULL`) o la app debe rechazar el archivo o avisar?
 - ¿Un archivo debe traer un solo periodo?
 
@@ -76,7 +76,8 @@ historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o
 ¿Se puede instalar IIS con URL Rewrite y ARR hacia `127.0.0.1:8001`? Necesita:
 - enviar `X-Forwarded-For`, porque el límite de intentos del login se cuenta por IP;
 - aceptar archivos de hasta 25 MB;
-- un timeout mayor que lo que tarda el SP multiplicado por el número de agencias **[DATO SERVIDOR]**.
+- un timeout mayor que lo que tarda el SP multiplicado por el número de agencias (el de prueba tarda 714 ms con
+  50 449 filas; con el real habrá que medirlo, pero el timeout por defecto del proxy debería bastar).
 
 **Respuesta:**
 
@@ -84,9 +85,13 @@ historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o
 ¿La app queda abierta en toda la red interna o se limita por IP o VPN? ¿Desde dónde entran los usuarios?
 **Respuesta:**
 
-## Datos a sacar en `OPERACIONES-WEB` (solo lectura)
-Los ejecuta un admin en SSMS. `briefing_app` no tiene acceso a los objetos de REQ.
-1. Duración del SP de prueba: `DuracionSpMs` de la carga de 50 449 filas en `dbo.AppCargas`.
-2. Resultado en `Briefing_Prueba_Destino` de esa carga: total de filas y conversión de `APLICA`/`PAGO`/`FECHA_PAGO`/`SALDO`.
-3. Conteos en `book1.xlsx` (o en `Briefing_Prueba_Staging`): `TIPO_MORA = '#N/D'`, `SALDO` vacío e `IDPERIODO` distintos.
-4. Esquema de `Tbl_Rebaja_Retiro_Equipos` (`INFORMATION_SCHEMA.COLUMNS`), para compararlo con la staging de prueba.
+## Datos obtenidos en `OPERACIONES-WEB` (2026-10-19, solo lectura)
+Carga `AppCargas.Id = 1` (`Book1.xlsx`, una agencia). `AppCargas` y staging se leyeron con `briefing_app`; Destino lo
+consultó un admin en SSMS (`briefing_app` no tiene acceso a Destino ni a objetos de REQ).
+1. **SP de prueba**: 714 ms (`DuracionSpMs`); carga completa de 3,7 s; estado OK.
+2. **Destino** (`Briefing_Prueba_Destino`): llegaron las 50 449 filas. `APLICA` 49 221 en 1 y 1 228 en 0; `PAGO` 1 101
+   en 1 y el resto `NULL`; `FECHA_PAGO` 1 101 con fecha; `saldo` `NULL` en 11 406; `IDPERIODO` sin `NULL`; `Abono`
+   `NULL` en 49 348 (solo viene con pago). Ningún valor de staging quedó sin convertir. `LoteId` es uno por fila (P4).
+3. **Staging**: `TIPO_MORA = '#N/D'` 1 406, `SALDO` vacío 11 406, 33 `IDPERIODO` (202401–202609).
+4. **Esquema de `Tbl_Rebaja_Retiro_Equipos`**: no se volvió a consultar; el documentado en `documentacion_proyectos.md`
+   sigue siendo la referencia.
