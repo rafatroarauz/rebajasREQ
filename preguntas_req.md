@@ -92,10 +92,24 @@ Observaciones para cuando se pueda cambiar REQ:
   distintos; SMART LEGAL, 66; COMSATESA, 2.
 - **3 695 series aparecen en más de una agencia.** Como no filtra por agencia, la rebaja de una agencia puede cambiar
   la asignación de otra.
-- **Un `saldo` vacío podría pisar el saldo de la asignación.** El `UPDATE ... SET SALDO = rg.saldo` no filtra los
-  vacíos y recorre todas las rebajas en cada ejecución. Entonces cualquier carga dejaría en `NULL` el saldo de las
-  series de EDATEL, RESUELVA e INVERCOBROSA, que tienen el saldo vacío en el 100 % de sus filas. **A confirmar** con
-  una consulta de seguimiento.
+- **Un `saldo` vacío pisa el saldo de la asignación.** El `UPDATE ... SET SALDO = rg.saldo` no filtra los vacíos y
+  recorre todas las rebajas en cada ejecución, así que cualquier carga deja en `NULL` el saldo de las series que
+  vienen sin saldo en alguna rebaja. EDATEL, RESUELVA e INVERCOBROSA lo traen vacío en el 100 % de sus filas.
+  En la asignación hay 67 919 filas con `APLICA = 1` y `SALDO` en `NULL` (consulta del 2026-10-19). De ellas,
+  **56 858 (84 %)** tienen una rebaja sin saldo para la misma serie.
+
+  | Agencia de la rebaja | Series |
+  |---|---|
+  | COMSATESA | 1 621 |
+  | EDATEL | 12 250 |
+  | INVERCOBROSA | 9 752 |
+  | RESUELVA | 9 892 |
+  | SICOSA | 12 971 |
+  | SMART LEGAL | 10 169 |
+
+  Una serie puede contar en más de una agencia. Esto es coherente con que el `UPDATE` vacíe el saldo, pero **no lo
+  demuestra**: como el Excel sale de la asignación, el saldo pudo venir vacío porque ya lo estaba. Para confirmarlo
+  haría falta el saldo de antes del 2026-10-16 (un respaldo de la asignación).
 - `Tbl_Asignacion_Retiro_Equipo` no tiene índice por `NUMERO_SERIE`.
 - No usa `PAGO` ni `FECHA_PAGO`, ni transacción ni `TRY/CATCH`.
 
@@ -108,8 +122,9 @@ columnas del Excel por nombre, y las `NOT NULL` sin valor por defecto pasan a se
 **Recomendación:** una copia de `Briefing_Prueba_Staging`, con las columnas en NVARCHAR, dejando que el SP convierta los tipos.
 El esquema real del destino coincide con el documentado: `Fecha_Carga_UTC` es `datetime2(7)` (en la prueba, `(3)`).
 
-**Propuesta (con el esquema real, 2026-10-19):** la staging va en NVARCHAR, pero con los largos del destino, para
-que un valor demasiado largo falle al cargar la staging (error claro en la app) y no dentro del SP:
+**Propuesta (con el esquema real, 2026-10-19):** la staging real es una **copia exacta de `Briefing_Prueba_Staging`**.
+Esa tabla ya está en NVARCHAR y con los largos del destino (verificado), así que un valor demasiado largo falla al
+cargar la staging (error claro en la app) y no dentro del SP:
 
 | Columna | Largo |
 |---|---|
@@ -195,10 +210,11 @@ Desde el 16/10, la agencia sale de la columna `AGENCIA` del Excel: cualquier usu
 historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o cada agencia con su propio usuario?
 En la carga de REQ cargan tanto las agencias (`CargadoPorUsuario` = nombre de la agencia) como Cobranza.
 Hoy (2026-10-19): SMART LEGAL e INVERCOBROSA cargan con su propio usuario; SICOSA y COMSATESA las carga un usuario
-personal. REQ tiene sus propias tablas de usuarios (`dbo.Usuarios`, `APP.Usuario`, `CatalogoGestoresAgencia`).
+personal. REQ tiene sus propias tablas de usuarios, y en `APP.Usuario` cada usuario tiene `Rol` y `Agencia`: REQ
+asocia cada usuario a una agencia. `dbo.Usuarios` y `CatalogoGestoresAgencia` parecen de los gestores de las agencias.
 
-**Recomendación:** si solo carga Cobranza, dejarlo así. Si entran las agencias, limitar cada usuario a sus agencias
-(se puede reutilizar `AppUsuarios.Agencia`). Mientras convivan (P0), definir qué agencias se cargan por cada vía.
+**Recomendación:** si solo carga Cobranza, dejarlo así. Si entran las agencias, limitar cada usuario a sus agencias,
+igual que REQ (se puede reutilizar `AppUsuarios.Agencia`). Mientras convivan (P0), definir qué agencias se cargan por cada vía.
 **Respuesta:**
 
 ## Para TI
