@@ -135,6 +135,24 @@ para los campos bit/fecha/float y el SP hace la conversión.
 (`SI`/`NO` → bit, texto → fecha/float, `FilaNumero`, `LoteId`) y, el 2026-10-19, con la carga grande: el SP tardó
 714 ms, llegaron las 50 449 filas a Destino y ningún valor quedó sin convertir (detalle en `preguntas_req.md`).
 
+**Hallazgos en el servidor** (2026-10-19, solo lectura; detalle en `preguntas_req.md`):
+- **Ya existe una carga de rebajas en REQ**: `Tbl_Rebaja_Retiro_Equipos` tiene 235 387 filas de 6 agencias (del
+  2026-08-20 al 2026-10-17), con un `LoteId` por carga, `ArchivoOrigen` y `CargadoPorUsuario`. La inserta un programa
+  externo (no un SP). Luego `dbo.Usp_Aplicar_Rebaja` (sin parámetros) pasa `APLICA` a 0 y copia `saldo` hacia
+  `Tbl_Asignacion_Retiro_Equipo`, cruzando por `NUMERO_SERIE`. Falta decidir si Briefing reemplaza esa carga o convive
+  con ella (pregunta 0).
+- `IDPERIODO`, `CANAL` y `Abono` son columnas de `Tbl_Asignacion_Retiro_Equipo`; la propuesta es que el SP real las descarte.
+- **Infraestructura**:
+  - servidor en `WORKGROUP`;
+  - IIS con un solo sitio (`Default Web Site`, de REQ, con host `pickupec.duckdns.org`), URL Rewrite y ARR con el
+    proxy ya activo;
+  - certificado de Let's Encrypt emitido con win-acme, **sin renovación programada** (vence el 2027-01-12);
+  - el firewall solo abre 80 y 443.
+  Propuesta para Briefing: `briefing.pickupec.duckdns.org` (ya resuelve) en un sitio propio de IIS.
+- **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
+- El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`. El 8001 no está abierto en el firewall; al cerrar la
+  prueba se vuelve a `npm start` (`127.0.0.1`).
+
 **Decisiones tomadas** (2026-10-16, pedidas por el responsable):
 - La agencia sale de la columna `AGENCIA` del Excel, no del usuario; un archivo puede traer varias; cualquier usuario
   carga cualquier agencia y el historial es común. `AppUsuarios.Agencia` quedó sin uso.
@@ -143,8 +161,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
 **Pendiente / a decidir**
 - `IDPERIODO`, `CANAL` y `Abono` no existen en `Tbl_Rebaja_Retiro_Equipos`: confirmar si se agregan al destino real o
   si el SP real los descarta. El SP real de producción aún no está definido (`sp_Briefing_Prueba` es solo de prueba).
-- `LoteId` se genera por fila (default `NEWID()`); si el negocio espera un lote por carga, el SP real debe generar uno
-  por ejecución.
+- `LoteId` se genera por fila (default `NEWID()`) en la prueba; las cargas reales usan **uno por carga**, así que el SP
+  real debe hacer lo mismo (propuesta: la app genera el `LoteId` y lo pasa al SP, que así puede reintentar sin duplicar).
 - `TIPO_MORA` trae `#N/D` (1 406 filas) y `SALDO` va vacío en 11 406: el SP decide cómo tratarlos. El archivo mezcla 33
   periodos (`IDPERIODO`) y la app no valida que sea uno solo.
 - Convertir en **servicio** (NSSM o tarea programada, un solo worker, puerto 8001), regla de firewall del 8001 si se
