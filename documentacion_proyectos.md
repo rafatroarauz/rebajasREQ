@@ -54,8 +54,10 @@ app actualiza directamente la base de datos de **Retiro de Equipos**.
 - Al confirmar, en una transacción se borran **solo las filas de las agencias del Excel** en la tabla de staging
   (`STAGING_TABLA`) y se insertan las nuevas tal cual vienen; después se ejecuta el SP (`SP_RETIRO`, con la agencia como
   parámetro) una vez por agencia, que actualiza la BD de Retiro de Equipos.
-- Cada carga queda en `dbo.AppCargas`. Si el SP falla, los datos quedan en staging y se puede **reintentar** (el SP se
-  vuelve a ejecutar por cada agencia presente en staging).
+- Cada carga queda en `dbo.AppCargas`. Si el SP falla, los datos quedan en staging y se puede **reintentar**: el SP se
+  vuelve a ejecutar solo para las agencias de la carga que falló, con su archivo original. Las demás agencias de
+  staging no se tocan, para no pisar cargas hechas después por REQ. Lo pendiente vive en memoria: si el servicio se
+  reinicia, hay que volver a subir el archivo.
 - Una carga a la vez en todo el sistema (`409`) y un solo worker de uvicorn.
 - Tipos y reglas de negocio viven en el SP, no en la app.
 
