@@ -11,6 +11,8 @@ en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en [
 - [x] Git del servidor por HTTPS con Git Credential Manager (el puerto 22 está bloqueado).
 
 ## Decisiones de negocio pendientes (bloquean producción)
+Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](preguntas_req.md).
+
 - [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Acordar con REQ el contrato:
       recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para *todas* las
       agencias que haya en staging, no solo la que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
