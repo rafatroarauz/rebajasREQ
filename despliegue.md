@@ -12,10 +12,37 @@ Ruta crítica: 0 → 1 → 3 → 4 → 5. La fase 2 avanza en paralelo con la 3,
 | 0 | Datos del servidor en solo lectura (duración del SP, Destino, conteos) | ✅ Hecha |
 | 1 | Decisiones de REQ y TI ([preguntas_req.md](preguntas_req.md)) | 🔶 P0 aclarada; P2–P5 con datos de la BD (2026-10-19) que respaldan las propuestas; faltan las respuestas |
 | 2 | Código: archivo y usuario al SP, reintento solo de la carga que falló, timeouts con margen (~300 s), logs con fecha y rotación, script de NSSM | ✅ Hecha (2026-10-19); se ajusta si REQ responde distinto |
-| 3 | Objetos SQL reales (respaldo, staging y SP reales, ajuste del `000`, rotar la clave) | Pendiente; requiere respaldo previo |
-| 4 | Servidor: `.env.production`, servicio NSSM, sitio de IIS, certificado con win-acme | Pendiente |
+| 3 | Objetos SQL reales (respaldo, staging y SP reales, ajuste del `000`, prueba controlada, rotar la clave) | 🔶 Scripts escritos (`007`, `008`, `000`, `pruebas/009`); sin ejecutar: falta respaldo y OK de REQ |
+| 4 | Servidor: `.env.production`, servicio NSSM, sitio de IIS, certificado con win-acme | 🔶 Script del servicio escrito; lo demás pendiente |
 | 5 | Puesta en marcha: limpieza, usuarios, prueba de humo, piloto con una agencia, monitoreo | Pendiente |
 | 6 | Después de salir (sección final) | Pendiente |
+
+### Avance al 2026-10-19 (estimado)
+Cada fase pesa según el esfuerzo y el riesgo hasta el resultado final (piloto en producción); la fase 6 no cuenta.
+
+| Fase | Peso | Hecho | Qué falta |
+|---|---|---|---|
+| 1 Decisiones | 15 % | ~50 % | Respuestas de REQ (P0, OK al SP y la staging reales, P6) y de TI (P7–P10) |
+| 2 Código | 20 % | 100 % | Nada, salvo que REQ responda distinto (p. ej. limitar usuarios por agencia) |
+| 3 SQL real | 20 % | ~40 % | Respaldo de la BD, OK de REQ, correr `007`/`008`/`000`, prueba `009`, rotar la clave |
+| 4 Servidor | 25 % | ~15 % | Python para todos los usuarios, NSSM, `C:\apps\briefingREQ`, `.env.production`, sitio de IIS, certificado |
+| 5 Puesta en marcha | 20 % | 0 % | Limpieza, usuarios, prueba de humo, piloto con SMART LEGAL, monitoreo |
+| **Total** | | **~40 %** | **Falta ~60 %**, casi todo depende de REQ, TI y del responsable |
+
+Ruta crítica: **respaldo completo de la BD → OK de REQ → `007`, `008` y otra vez `000` → `pruebas/009`**.
+
+Notas de la sesión del 2026-10-19:
+- Se probó el `009` y se detuvo en la primera comprobación: no hay respaldo completo de menos de 24 h (el último es
+  del 2026-07-28). No escribió nada.
+- Respaldo sugerido (el admin, como `sa`): primero revisar la edición (`SERVERPROPERTY('Edition')`; Express no
+  comprime) y el espacio en disco. Después
+  `BACKUP DATABASE [Asignacion_Retiro_eq] TO DISK = N'<carpeta>\Asignacion_Retiro_eq_AAAAMMDD_full.bak' WITH COPY_ONLY, CHECKSUM, COMPRESSION, STATS = 10;`
+  y `RESTORE VERIFYONLY ... WITH CHECKSUM`. Copiar el `.bak` fuera del servidor. Este respaldo no reduce el log de
+  14,7 GB: eso lo resuelven los respaldos del log.
+- Los scripts están en `backend\sql\` (`007_staging_real.sql`, `008_sp_real.sql`, `000_login_briefing_app.sql`) y en
+  `backend\sql\pruebas\` (`009_prueba_controlada.sql`).
+- Lo siguiente que puede preparar Claude sin esperar a nadie: la guía del sitio de IIS y el certificado con win-acme,
+  y un resumen de `preguntas_req.md` para mandarle a REQ y TI.
 
 ## Ya hecho (prueba en `OPERACIONES-WEB`, 2026-10-16)
 - [x] App corriendo con `npm start` en `:8001` contra la BD `Asignacion_Retiro_eq`, sobre objetos `Briefing_Prueba_*`.
@@ -77,6 +104,15 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
       `sql/008_sp_real.sql` (`dbo.sp_Briefing_Aplicar_Rebaja`). Los revisa REQ y los ejecuta un admin.
 - [x] `000_login_briefing_app.sql` ya incluye los GRANT de los objetos reales (EXECUTE del SP; SELECT/INSERT/DELETE de
       la staging) y los REVOKE de los de prueba, comentados.
+- [ ] Prueba controlada del SP real: `sql/pruebas/009_prueba_controlada.sql`, en una ventana acordada con REQ y
+      **antes** de vaciar la staging de prueba con el `006`. Lo que revisa:
+      - que haya un respaldo completo de la BD de menos de 24 h;
+      - que la agencia (SMART LEGAL) tenga las mismas filas en la staging de prueba que en el destino.
+
+      Después hace un respaldo propio, ejecuta el SP como `briefing_app`, mide la duración y verifica:
+      - destino y asignación sin diferencias;
+      - un solo `LoteId`;
+      - `FilaNumero` desde 2.
 - [ ] Correr otra vez el `000` después del 007/008, **rotar la contraseña** de `briefing_app` y quitar los permisos de
       prueba.
 - [ ] `backend/.env.production` en el servidor: `APP_ENV=production`, `COOKIE_SECURE=true`, `JWT_SECRET` nuevo

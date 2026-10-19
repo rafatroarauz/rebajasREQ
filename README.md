@@ -42,6 +42,8 @@ cp backend/.env.example backend/.env      # BD, STAGING_TABLA, SP_RETIRO, JWT_SE
 #   003_prueba_local.sql: SOLO para una base local (hace DROP: recrea staging y un SP de ejemplo).
 #   005_prueba_remoto.sql: staging, destino y SP de prueba en la BD de REQ (objetos Briefing_Prueba_*, re-ejecutable).
 #   006_limpiar_prueba.sql: vacía los datos de la prueba.
+#   009_prueba_controlada.sql: prueba el SP real con una agencia y compara contra un respaldo (ESCRIBE en tablas de
+#     REQ vía el SP; solo en una ventana acordada y con respaldo de la BD).
 # Producción (borradores, a confirmar con REQ; solo con respaldo previo):
 #   007_staging_real.sql: dbo.Briefing_Staging_Rebaja (copia de la staging de prueba).
 #   008_sp_real.sql: dbo.sp_Briefing_Aplicar_Rebaja (DELETE de la agencia + INSERT en Tbl_Rebaja_Retiro_Equipos con un
