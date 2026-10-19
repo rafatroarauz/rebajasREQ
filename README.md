@@ -22,7 +22,9 @@ Complementa a [asigREQ](../Front_Asig_REQ) (mismo stack y mismo patrón de login
 - Columnas flexibles: las del Excel que no existen en staging se ignoran (con aviso); las de staging `NOT NULL` sin
   default que falten bloquean la carga; las opcionales ausentes quedan en `NULL`. Tipos y reglas de negocio viven en el SP.
 - La staging necesita la columna de agencia y el SP recibe la agencia como parámetro (`SP_RETIRO_PARAM_AGENCIA`; vacío si
-  no lo recibe).
+  no lo recibe). Opcionalmente recibe también el nombre del archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`,
+  `SP_RETIRO_PARAM_USUARIO`; vacíos por defecto), para llenar `ArchivoOrigen` y `CargadoPorUsuario`. En un reintento, el
+  archivo es el de la última carga con Excel y el usuario es quien reintenta.
 
 ## Formato del Excel
 `.xlsx`, primera hoja, títulos en la fila 1. Obligatorias (contra el staging de prueba): `CONTRATO`, `NUMERO_SERIE`, `TIPO`,

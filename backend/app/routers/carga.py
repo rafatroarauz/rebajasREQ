@@ -69,9 +69,9 @@ def previsualizar(archivo: UploadFile):
     }
 
 
-def _correr(usuario: str, nombre: str, agencias: list[str], columnas: list[str] | None,
+def _correr(usuario: str, nombre: str, archivo_sp: str, agencias: list[str], columnas: list[str] | None,
             filas: list[list] | None) -> dict:
-    """Carga a staging (si hay filas) y ejecuta el SP por agencia, con bitácora.
+    """Carga a staging (si hay filas) y ejecuta el SP por agencia, con bitácora (`nombre`); al SP le llega `archivo_sp`.
     Si el SP falla, staging queda cargada y se puede reintentar (el SP reprocesa cada agencia completa)."""
     if not _lock.acquire(blocking=False):
         raise _error(status.HTTP_409_CONFLICT, "Hay otra carga en curso, intenta de nuevo en un momento")
@@ -87,7 +87,7 @@ def _correr(usuario: str, nombre: str, agencias: list[str], columnas: list[str] 
         t0 = time.monotonic()
         for agencia in agencias:
             try:
-                repo.ejecutar_sp(agencia)
+                repo.ejecutar_sp(agencia, archivo_sp, usuario)
             except Exception as e:
                 ms = int((time.monotonic() - t0) * 1000)
                 log.exception("Falló el SP (%s)", agencia)
@@ -107,7 +107,8 @@ def ejecutar(archivo: UploadFile, usuario: str = Depends(get_current_user)):
         raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "No se puede cargar este archivo",
                      a["errores"] or ["El Excel no tiene filas con datos"])
     idx = [i for i, _ in a["usadas"]]
-    return _correr(usuario, archivo.filename or "archivo.xlsx", list(agencias), [c for _, c in a["usadas"]],
+    nombre = archivo.filename or "archivo.xlsx"
+    return _correr(usuario, nombre, nombre, list(agencias), [c for _, c in a["usadas"]],
                    [[f[i] for i in idx] for f in filas])
 
 
@@ -117,7 +118,8 @@ def reintentar_sp(usuario: str = Depends(get_current_user)):
     agencias = repo.agencias_en_staging()
     if not agencias:
         raise _error(status.HTTP_409_CONFLICT, "No hay datos en staging para reintentar")
-    return _correr(usuario, "(reintento del SP)", agencias, None, None)
+    # Al SP le llega el archivo de la última carga (no la etiqueta del reintento), para su ArchivoOrigen
+    return _correr(usuario, "(reintento del SP)", repo.ultimo_archivo() or "(reintento del SP)", agencias, None, None)
 
 
 @router.get("/historial")

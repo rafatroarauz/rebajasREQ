@@ -91,7 +91,7 @@ def test_varias_agencias_reemplaza_solo_esas_y_ejecuta_el_sp_por_cada_una(sesion
     assert agencias == ["SMART LEGAL", "Otra"]
     assert columnas == ["CONTRATO", "TIPO", "AGENCIA", "Observacion"]
     assert filas == [[1, "A", "SMART LEGAL", None], [2, "B", "Otra", "x"]]  # la agencia va tal cual del Excel
-    assert falso.sp == ["SMART LEGAL", "Otra"]
+    assert falso.sp_args == [("SMART LEGAL", "rebajas.xlsx", USUARIO), ("Otra", "rebajas.xlsx", USUARIO)]
     assert falso.cargas[1]["Estado"] == "OK"
     assert falso.cargas[1]["Agencia"] == "SMART LEGAL, Otra"
 
@@ -105,9 +105,13 @@ def test_fallo_del_sp_queda_en_error_y_se_puede_reintentar(sesion, falso):
 
     falso.sp_falla = set()
     falso.sp.clear()
+    falso.sp_args.clear()
     r = sesion.post("/api/carga/reintentar-sp")
     assert r.status_code == 200
     assert falso.sp == ["Otra", "SMART LEGAL"]  # reprocesa todas las agencias que hay en staging
+    # al SP le llega el archivo original, no la etiqueta del reintento
+    assert {a[1:] for a in falso.sp_args} == {("rebajas.xlsx", USUARIO)}
+    assert falso.cargas[2]["Archivo"] == "(reintento del SP)"
     assert len(falso.staging) == 1  # el reintento no vuelve a cargar staging
     assert falso.cargas[2]["Estado"] == "OK"
 

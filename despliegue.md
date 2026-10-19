@@ -34,8 +34,8 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 - [ ] Qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ. En producción gana la última carga de cada
       agencia: **una sola vía por agencia**.
 - [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Propuesta: copiar lo que hace
-      REQ (`DELETE` de la agencia + `INSERT` con un `LoteId` por ejecución + `EXEC Usp_Aplicar_Rebaja`), y que la app le
-      pase el archivo y el usuario. Acordar con REQ el contrato:
+      REQ (`DELETE` de la agencia + `INSERT` con un `LoteId` por ejecución + `EXEC Usp_Aplicar_Rebaja`). La app ya le
+      puede pasar el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO`). Acordar con REQ el contrato:
       recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para *todas* las
       agencias que haya en staging, no solo la que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
 - [ ] **Staging real**: nombre, columnas y tipos; columna de agencia (`STAGING_COLUMNA_AGENCIA`).
