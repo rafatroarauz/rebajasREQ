@@ -49,8 +49,9 @@ agencia deja de cargarse por REQ.
 
 ### 1. SP real de producción
 Hoy solo existe `sp_Briefing_Prueba`, que se usa para probar. Briefing ejecuta `EXEC <SP> @Agencia = ?` una vez por cada agencia del
-Excel. Si el SP falla, el botón *Reintentar* lo vuelve a ejecutar para **todas** las agencias que haya en staging, no
-solo para la que falló.
+Excel. Si el SP falla, el botón *Reintentar* lo vuelve a ejecutar para la agencia que falló y las que no llegaron a correr
+de esa carga, con su archivo original. Desde el 2026-10-19 ya no reprocesa toda la staging: con un SP que reemplaza la
+agencia en el destino, eso pisaría cargas hechas después por REQ.
 - ¿Quién lo escribe y para cuándo?
 - ¿Procesa solo la agencia del parámetro?
 - ¿Se puede ejecutar dos veces con los mismos datos sin duplicar ni romper nada (idempotente)?

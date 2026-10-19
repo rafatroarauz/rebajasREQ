@@ -36,8 +36,8 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
 - [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Propuesta: copiar lo que hace
       REQ (`DELETE` de la agencia + `INSERT` con un `LoteId` por ejecución + `EXEC Usp_Aplicar_Rebaja`). La app ya le
       puede pasar el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO`). Acordar con REQ el contrato:
-      recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para *todas* las
-      agencias que haya en staging, no solo la que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
+      recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para las
+      agencias de la carga que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
 - [ ] **Staging real**: nombre, columnas y tipos; columna de agencia (`STAGING_COLUMNA_AGENCIA`).
 - [ ] `IDPERIODO`, `CANAL` y `Abono`: propuesta, que el SP los descarte (son de la asignación). A confirmar.
 - [ ] `LoteId`: uno por carga, como REQ (propuesta). Lo genera el SP con un `NEWID()` por ejecución.
@@ -60,7 +60,8 @@ Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](pregu
     inválido, `MAX_FILAS`.
   - Agencia desde el Excel: fila sin `AGENCIA` → 422; varias agencias → `cargar_staging` recibe solo esas y el SP se
     ejecuta una vez por agencia.
-  - Fallo del SP en la 2.ª agencia → carga en `ERROR`; `reintentar-sp` reprocesa las agencias de staging; staging vacía → 409.
+  - Fallo del SP en la 2.ª agencia → carga en `ERROR`; `reintentar-sp` reprocesa solo las agencias pendientes de esa carga (no
+    las de otras cargas que sigan en staging); sin nada pendiente → 409.
   - Una carga a la vez (409), login bloqueado (429), POST sin `X-Requested-With` (403).
 - [x] Revisar `npm audit` del front: 7 altas, todas en el CLI de `shadcn` (no llegan al navegador); el arreglo rompe compatibilidad, no se aplicó.
 

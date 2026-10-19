@@ -11,8 +11,10 @@ Complementa a [asigREQ](../Front_Asig_REQ) (mismo stack y mismo patrón de login
 3. Confirmar → en una transacción se borran en staging **solo las filas de las agencias que trae el Excel** y se insertan
    las nuevas, tal cual vienen → por cada agencia `EXEC SP_RETIRO @Agencia = ...`. Queda en `dbo.AppCargas`
    (con la(s) agencia(s) del archivo).
-4. Si el SP falla, los datos quedan en staging y se puede **reintentar** (el SP se ejecuta de nuevo por cada agencia que
-   haya en staging).
+4. Si el SP falla, los datos quedan en staging y se puede **reintentar**: el SP se ejecuta de nuevo solo para la agencia
+   que falló y las que no llegaron a correr de esa carga, con su archivo original. Otras agencias de staging no se
+   tocan (las reaplicaría y pisaría cargas hechas después por REQ). Lo pendiente vive en memoria (un solo worker): si
+   el servicio se reinicia, hay que volver a subir el archivo.
 
 ## Reglas
 - La agencia sale de la **columna `AGENCIA` del Excel** (`STAGING_COLUMNA_AGENCIA`): es obligatoria y ninguna fila puede
@@ -24,7 +26,7 @@ Complementa a [asigREQ](../Front_Asig_REQ) (mismo stack y mismo patrón de login
 - La staging necesita la columna de agencia y el SP recibe la agencia como parámetro (`SP_RETIRO_PARAM_AGENCIA`; vacío si
   no lo recibe). Opcionalmente recibe también el nombre del archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`,
   `SP_RETIRO_PARAM_USUARIO`; vacíos por defecto), para llenar `ArchivoOrigen` y `CargadoPorUsuario`. En un reintento, el
-  archivo es el de la última carga con Excel y el usuario es quien reintenta.
+  archivo es el de la carga que falló y el usuario es quien reintenta.
 
 ## Formato del Excel
 `.xlsx`, primera hoja, títulos en la fila 1. Obligatorias (contra el staging de prueba): `CONTRATO`, `NUMERO_SERIE`, `TIPO`,

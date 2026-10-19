@@ -104,20 +104,54 @@ def test_fallo_del_sp_queda_en_error_y_se_puede_reintentar(sesion, falso):
     assert falso.cargas[1]["Estado"] == "ERROR" and "Otra" in falso.cargas[1]["Error"]
 
     falso.sp_falla = set()
-    falso.sp.clear()
     falso.sp_args.clear()
     r = sesion.post("/api/carga/reintentar-sp")
     assert r.status_code == 200
-    assert falso.sp == ["Otra", "SMART LEGAL"]  # reprocesa todas las agencias que hay en staging
-    # al SP le llega el archivo original, no la etiqueta del reintento
-    assert {a[1:] for a in falso.sp_args} == {("rebajas.xlsx", USUARIO)}
+    # solo la agencia que falló (SMART LEGAL ya se aplicó), con el archivo original y no la etiqueta del reintento
+    assert falso.sp_args == [("Otra", "rebajas.xlsx", USUARIO)]
     assert falso.cargas[2]["Archivo"] == "(reintento del SP)"
     assert len(falso.staging) == 1  # el reintento no vuelve a cargar staging
     assert falso.cargas[2]["Estado"] == "OK"
+    assert sesion.post("/api/carga/reintentar-sp").status_code == 409  # ya no queda nada pendiente
 
 
-def test_reintentar_con_staging_vacia(sesion):
+def test_reintentar_incluye_las_agencias_que_no_llegaron_a_correr(sesion, falso):
+    falso.sp_falla = {"A"}
+    contenido = xlsx(TITULOS, [1, "x", "A", None], [2, "x", "B", None])
+    assert sesion.post("/api/carga/ejecutar", files=archivo(contenido)).status_code == 500
+    assert falso.sp == ["A"]  # B no llegó a correr
+
+    falso.sp_falla = set()
+    falso.sp.clear()
+    assert sesion.post("/api/carga/reintentar-sp").status_code == 200
+    assert falso.sp == ["A", "B"]
+
+
+def test_reintentar_no_toca_agencias_de_otras_cargas(sesion, falso):
+    # Una carga OK de VIEJA deja sus filas en staging; reaplicarla pisaría lo que REQ haya cargado después
+    assert sesion.post("/api/carga/ejecutar", files=archivo(xlsx(TITULOS, [1, "x", "VIEJA", None]))).status_code == 200
+    falso.sp_falla = {"NUEVA"}
+    r = sesion.post("/api/carga/ejecutar", files=archivo(xlsx(TITULOS, [2, "x", "NUEVA", None]), "nueva.xlsx"))
+    assert r.status_code == 500
+
+    falso.sp_falla = set()
+    falso.sp_args.clear()
+    assert sesion.post("/api/carga/reintentar-sp").status_code == 200
+    assert falso.sp_args == [("NUEVA", "nueva.xlsx", USUARIO)]
+
+
+def test_una_carga_nueva_ok_resuelve_lo_pendiente_de_esa_agencia(sesion, falso):
+    falso.sp_falla = {"A"}
+    assert sesion.post("/api/carga/ejecutar", files=archivo(xlsx(TITULOS, [1, "x", "A", None]))).status_code == 500
+    falso.sp_falla = set()
+    assert sesion.post("/api/carga/ejecutar", files=archivo(xlsx(TITULOS, [1, "x", "A", None]))).status_code == 200
     assert sesion.post("/api/carga/reintentar-sp").status_code == 409
+
+
+def test_reintentar_sin_nada_pendiente(sesion):
+    r = sesion.post("/api/carga/reintentar-sp")
+    assert r.status_code == 409
+    assert "pendiente" in r.json()["detail"]["mensaje"]
 
 
 def test_una_carga_a_la_vez(sesion, falso):

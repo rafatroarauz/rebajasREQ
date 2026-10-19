@@ -51,15 +51,6 @@ def cargar_staging(agencias: list[str], columnas: list[str], filas: list[list]) 
         conn.commit()
 
 
-def agencias_en_staging() -> list[str]:
-    """Agencias que hay hoy en staging (para reintentar el SP tras un fallo)."""
-    col = _q(settings.STAGING_COLUMNA_AGENCIA)
-    with get_connection() as conn:
-        rows = conn.cursor().execute(
-            f"SELECT DISTINCT {col} FROM {settings.STAGING_TABLA} WHERE {col} IS NOT NULL ORDER BY 1").fetchall()
-    return [r[0] for r in rows]
-
-
 def ejecutar_sp(agencia: str, archivo: str, usuario: str) -> None:
     """Solo se pasan los parámetros que tienen nombre en .env (los vacíos el SP no los recibe)."""
     pares = [(p, v) for p, v in ((settings.SP_RETIRO_PARAM_AGENCIA, agencia),
@@ -93,14 +84,6 @@ def finalizar_carga(id_: int, error: str | None, duracion_sp_ms: int | None) -> 
             "UPDATE dbo.AppCargas SET Estado = ?, Error = ?, Fin = SYSDATETIME(), DuracionSpMs = ? WHERE Id = ?",
             "ERROR" if error else "OK", error[:1000] if error else None, duracion_sp_ms, id_)
         conn.commit()
-
-
-def ultimo_archivo() -> str | None:
-    """Archivo de la última carga con Excel (los reintentos no traen filas), para pasárselo al SP al reintentar."""
-    with get_connection() as conn:
-        row = conn.cursor().execute(
-            "SELECT TOP 1 Archivo FROM dbo.AppCargas WHERE Filas IS NOT NULL ORDER BY Id DESC").fetchone()
-    return row[0] if row else None
 
 
 def cerrar_interrumpidas() -> None:

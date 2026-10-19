@@ -13,6 +13,8 @@ router = APIRouter(prefix="/api/carga", tags=["carga"], dependencies=[Depends(ge
 
 # Una carga a la vez (el backend corre con un solo worker de uvicorn)
 _lock = threading.Lock()
+# Agencias cuyo SP falló o no llegó a correr: {agencia: archivo}. En memoria (un solo worker); se pierde al reiniciar
+_pendientes: dict[str, str] = {}
 MUESTRA = 20
 MAX_ETIQUETA = 100  # ancho de dbo.AppCargas.Agencia
 
@@ -69,13 +71,20 @@ def previsualizar(archivo: UploadFile):
     }
 
 
-def _correr(usuario: str, nombre: str, archivo_sp: str, agencias: list[str], columnas: list[str] | None,
+def _correr(usuario: str, nombre: str, archivos: dict[str, str] | None, columnas: list[str] | None,
             filas: list[list] | None) -> dict:
-    """Carga a staging (si hay filas) y ejecuta el SP por agencia, con bitácora (`nombre`); al SP le llega `archivo_sp`.
-    Si el SP falla, staging queda cargada y se puede reintentar (el SP reprocesa cada agencia completa)."""
+    """Carga a staging (si hay filas) y ejecuta el SP por agencia, con bitácora (`nombre`).
+    `archivos` es {agencia: archivo que se le pasa al SP}; None = reintentar las agencias pendientes.
+    Si el SP falla, la agencia que falló y las que faltaban quedan pendientes para reintentar."""
     if not _lock.acquire(blocking=False):
         raise _error(status.HTTP_409_CONFLICT, "Hay otra carga en curso, intenta de nuevo en un momento")
     try:
+        if archivos is None:
+            if not _pendientes:
+                raise _error(status.HTTP_409_CONFLICT, "No hay nada pendiente de reintentar",
+                             ["Si el servidor se reinició después del fallo, vuelve a subir el archivo"])
+            archivos = dict(sorted(_pendientes.items()))
+        agencias = list(archivos)
         id_ = repo.iniciar_carga(usuario, _etiqueta(agencias), nombre, len(filas) if filas is not None else None)
         if filas is not None:
             try:
@@ -85,10 +94,12 @@ def _correr(usuario: str, nombre: str, archivo_sp: str, agencias: list[str], col
                 repo.finalizar_carga(id_, f"Carga a staging: {_msg(e)}", None)
                 raise _error(500, "No se pudieron guardar los datos. Intenta de nuevo; si sigue fallando, avisa a soporte", [_msg(e)])
         t0 = time.monotonic()
-        for agencia in agencias:
+        for k, agencia in enumerate(agencias):
             try:
-                repo.ejecutar_sp(agencia, archivo_sp, usuario)
+                repo.ejecutar_sp(agencia, archivos[agencia], usuario)
+                _pendientes.pop(agencia, None)
             except Exception as e:
+                _pendientes.update({a: archivos[a] for a in agencias[k:]})
                 ms = int((time.monotonic() - t0) * 1000)
                 log.exception("Falló el SP (%s)", agencia)
                 repo.finalizar_carga(id_, f"SP ({agencia}): {_msg(e)}"[:1000], ms)
@@ -108,18 +119,15 @@ def ejecutar(archivo: UploadFile, usuario: str = Depends(get_current_user)):
                      a["errores"] or ["El Excel no tiene filas con datos"])
     idx = [i for i, _ in a["usadas"]]
     nombre = archivo.filename or "archivo.xlsx"
-    return _correr(usuario, nombre, nombre, list(agencias), [c for _, c in a["usadas"]],
+    return _correr(usuario, nombre, dict.fromkeys(agencias, nombre), [c for _, c in a["usadas"]],
                    [[f[i] for i in idx] for f in filas])
 
 
 @router.post("/reintentar-sp", dependencies=[Depends(require_csrf_header)])
 def reintentar_sp(usuario: str = Depends(get_current_user)):
-    """Vuelve a ejecutar el SP, por agencia, sobre lo que ya está en staging (tras un fallo del SP)."""
-    agencias = repo.agencias_en_staging()
-    if not agencias:
-        raise _error(status.HTTP_409_CONFLICT, "No hay datos en staging para reintentar")
-    # Al SP le llega el archivo de la última carga (no la etiqueta del reintento), para su ArchivoOrigen
-    return _correr(usuario, "(reintento del SP)", repo.ultimo_archivo() or "(reintento del SP)", agencias, None, None)
+    """Vuelve a ejecutar el SP solo para las agencias cuyo SP falló (o no llegó a correr), con su archivo original.
+    No toca otras agencias de staging: con el SP real las reaplicaría y pisaría cargas hechas después por REQ."""
+    return _correr(usuario, "(reintento del SP)", None, None, None)
 
 
 @router.get("/historial")
