@@ -25,6 +25,23 @@ dos cargas **conviven**:
   propuesta: **cada agencia se carga por una sola vía** y nunca las dos a la vez.
 - Con Briefing en producción se podrá cambiar REQ: por ejemplo, retirar su pantalla de carga.
 
+**Datos (2026-10-19):** hubo 15 cargas por REQ entre el 18/09 y el 17/10 (Query Store). La carga vigente de cada
+agencia en `Tbl_Rebaja_Retiro_Equipos` es:
+
+| Agencia | Última carga | Quién cargó | Filas |
+|---|---|---|---|
+| SMART LEGAL | 17/10 | usuario de la agencia | 50 449 |
+| SICOSA | 09/10 | usuario personal (no de agencia) | 65 181 |
+| COMSATESA | 09/10 | el mismo usuario personal | 6 991 |
+| INVERCOBROSA | 17/09 | usuario de la agencia | 10 606 |
+| EDATEL | 20/08, carga inicial sin archivo ni usuario | — | 70 000 |
+| RESUELVA | 20/08, carga inicial sin archivo ni usuario | — | 32 160 |
+
+EDATEL y RESUELVA no se volvieron a cargar, y la mitad de sus filas no cruza con la asignación actual (ver P3).
+
+**Propuesta de piloto:** SMART LEGAL. Ya se probó con su Excel real (`Book1.xlsx`). Mientras dure el piloto, esa
+agencia deja de cargarse por REQ.
+
 **Pendiente:** ¿qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ?
 **Respuesta:**
 
@@ -39,6 +56,19 @@ solo para la que falló.
 - ¿Se puede ejecutar dos veces con los mismos datos sin duplicar ni romper nada (idempotente)?
 - ¿Usa `TRY/CATCH` con `THROW`, para que un error llegue a la app?
 - Duración del SP de prueba con 50 449 filas: **714 ms** (carga completa ~3,7 s). ¿Cuánto se espera del real?
+
+**Datos (2026-10-19, Query Store):** hoy la carga de REQ tarda unos 8 s por agencia:
+- el `DELETE` de la agencia, de 0,4 a 8 s (unos 2 s lo normal);
+- el `insert bulk`, unos 4 s (51 lotes de ~78 ms);
+- `Usp_Aplicar_Rebaja`, unos 2 s (0,4 s el `APLICA` y 1,6 s el `saldo`).
+
+El SP real debería tardar parecido, porque el `INSERT` desde la staging reemplaza al `insert bulk`. Ninguna de las dos
+tablas tiene triggers.
+
+⚠️ Hasta el 09/10 a las 19:00 (UTC) corría otra versión de `Usp_Aplicar_Rebaja`: tardaba **~117 s** y además copiaba
+`TIPO_MORA` y `ESTADO_PRODUCTO` a la asignación. REQ puede cambiarla sin aviso, así que el timeout del SP en la app
+(`SP_TIMEOUT_SECONDS`) y el del proxy deben tener margen (~300 s). La lentitud se explica porque
+`Tbl_Asignacion_Retiro_Equipo` **no tiene índice por `NUMERO_SERIE`**, que es la columna del cruce.
 
 **Propuesta:** que el SP de Briefing **copie lo que ya hace REQ** (P0), en una transacción y con `TRY/CATCH` + `THROW`:
 1. `DELETE` de las filas de `@Agencia` en `Tbl_Rebaja_Retiro_Equipos`;
@@ -58,7 +88,15 @@ Observaciones para cuando se pueda cambiar REQ:
 - Cruza solo por `NUMERO_SERIE` y recorre todas las rebajas en cada ejecución.
 - Nunca devuelve `APLICA` a 1: si una agencia corrige su Excel, la asignación sigue en 0.
 - Un `saldo` vacío deja el saldo de la asignación en `NULL` (en el Excel de SMART LEGAL son 11 406 filas).
-- Si una serie aparece en varias filas, el saldo que gana es arbitrario.
+- Si una serie aparece en varias filas, el saldo que gana es arbitrario. SICOSA tiene 601 series repetidas con saldos
+  distintos; SMART LEGAL, 66; COMSATESA, 2.
+- **3 695 series aparecen en más de una agencia.** Como no filtra por agencia, la rebaja de una agencia puede cambiar
+  la asignación de otra.
+- **Un `saldo` vacío podría pisar el saldo de la asignación.** El `UPDATE ... SET SALDO = rg.saldo` no filtra los
+  vacíos y recorre todas las rebajas en cada ejecución. Entonces cualquier carga dejaría en `NULL` el saldo de las
+  series de EDATEL, RESUELVA e INVERCOBROSA, que tienen el saldo vacío en el 100 % de sus filas. **A confirmar** con
+  una consulta de seguimiento.
+- `Tbl_Asignacion_Retiro_Equipo` no tiene índice por `NUMERO_SERIE`.
 - No usa `PAGO` ni `FECHA_PAGO`, ni transacción ni `TRY/CATCH`.
 
 **Respuesta:**
@@ -69,6 +107,23 @@ columnas del Excel por nombre, y las `NOT NULL` sin valor por defecto pasan a se
 
 **Recomendación:** una copia de `Briefing_Prueba_Staging`, con las columnas en NVARCHAR, dejando que el SP convierta los tipos.
 El esquema real del destino coincide con el documentado: `Fecha_Carga_UTC` es `datetime2(7)` (en la prueba, `(3)`).
+
+**Propuesta (con el esquema real, 2026-10-19):** la staging va en NVARCHAR, pero con los largos del destino, para
+que un valor demasiado largo falle al cargar la staging (error claro en la app) y no dentro del SP:
+
+| Columna | Largo |
+|---|---|
+| `CONTRATO` | 50 |
+| `NUMERO_SERIE` | 100 |
+| `TIPO` | 200 |
+| `ESTADO_PRODUCTO` | 200 |
+| `TIPO_MORA` | 50 |
+| `Gestion_Agencia` | 200 |
+| `AGENCIA` | 100 |
+| `OBS_FINAL` | 500 |
+
+La collation es `Modern_Spanish_CI_AS` y la columna de agencia es `AGENCIA`. Las columnas bit, fecha y número también
+van en NVARCHAR y las convierte el SP.
 **Respuesta:**
 
 ### 3. `IDPERIODO`, `CANAL` y `Abono`
@@ -76,6 +131,20 @@ Vienen en el Excel, pero no existen en `Tbl_Rebaja_Retiro_Equipos`. ¿Se agregan
 
 **Propuesta:** que el SP los descarte. Son columnas de la asignación (`Tbl_Asignacion_Retiro_Equipo` ya las tiene), la
 carga de REQ funciona sin ellas y se recuperan cruzando por `CONTRATO` + `NUMERO_SERIE`. En la staging pueden quedar.
+
+**Datos (2026-10-19):** la asignación tiene 205 427 filas y **los mismos 33 periodos que el Excel** (202401–202609):
+el Excel es un extracto de ella. Rebajas que cruzan con la asignación por `CONTRATO` + `NUMERO_SERIE`:
+
+| Agencia | Cruzan | De | % |
+|---|---|---|---|
+| COMSATESA | 6 991 | 6 991 | 100 |
+| SICOSA | 65 163 | 65 181 | 99,97 |
+| SMART LEGAL | 50 441 | 50 449 | 99,98 |
+| INVERCOBROSA | 10 047 | 10 606 | 94,7 |
+| RESUELVA | 16 033 | 32 160 | 49,9 |
+| EDATEL | 31 489 | 70 000 | 45,0 |
+
+En las agencias que cargan por REQ, descartarlas no pierde nada.
 **Respuesta:**
 
 ### 4. `LoteId`
@@ -84,6 +153,8 @@ carga de REQ funciona sin ellas y se recuperan cruzando por `CONTRATO` + `NUMERO
 **Propuesta:** uno por carga, como hace REQ. SMART LEGAL tiene un solo `LoteId` para sus 50 449 filas; solo las filas
 iniciales de RESUELVA (2026-08-20, sin archivo ni usuario) tienen uno por fila. Lo genera el SP con un `NEWID()` por
 ejecución, sin cambios en la app. El SP de prueba genera uno por fila; el real no debe hacerlo.
+Confirmado el 2026-10-19: las 4 agencias que cargan por REQ tienen un solo `LoteId` cada una. Solo EDATEL (70 000) y
+RESUELVA (32 160) tienen uno por fila, de la carga inicial del 20/08.
 **Respuesta:**
 
 ### 5. Datos sucios y periodos mezclados
@@ -98,14 +169,33 @@ Cifras confirmadas en staging el 2026-10-19. Hoy el SP de prueba deja `#N/D` tal
 - Ojo: con `Usp_Aplicar_Rebaja` tal como está, un `SALDO` vacío **borra** el saldo de la asignación (ver P1). Pasa
   igual con la carga de REQ.
 
-**Recomendación:** que el SP convierta `#N/D` y los vacíos en `NULL`. Que la app **avise** (sin bloquear) cuando
-haya varios `IDPERIODO`, salvo que el negocio diga que deben rechazarse.
+**Datos (2026-10-19), lo que REQ ya acepta hoy en el destino:**
+
+| Agencia | Filas | `TIPO_MORA = #N/D` | `saldo` vacío |
+|---|---|---|---|
+| COMSATESA | 6 991 | 120 | 1 693 |
+| EDATEL | 70 000 | 12 028 | 70 000 |
+| INVERCOBROSA | 10 606 | 1 338 | 10 606 |
+| RESUELVA | 32 160 | 3 574 | 32 160 |
+| SICOSA | 65 181 | 1 037 | 14 704 |
+| SMART LEGAL | 50 449 | 1 404 | 11 406 |
+
+Los periodos mezclados son lo normal: la asignación misma tiene 33 (ver P3).
+
+**Recomendación (actualizada):**
+- que el SP guarde los datos **tal cual, igual que REQ**, mientras las dos cargas convivan (`Usp_Aplicar_Rebaja` hoy
+  no usa `TIPO_MORA`);
+- que la app **no** avise por varios `IDPERIODO`.
+
+Limpiar `#N/D` y no pisar el saldo con vacíos queda como mejora de `Usp_Aplicar_Rebaja` (ver P1).
 **Respuesta:**
 
 ### 6. Quién carga qué agencia
 Desde el 16/10, la agencia sale de la columna `AGENCIA` del Excel: cualquier usuario puede cargar cualquier agencia y el
 historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o cada agencia con su propio usuario?
 En la carga de REQ cargan tanto las agencias (`CargadoPorUsuario` = nombre de la agencia) como Cobranza.
+Hoy (2026-10-19): SMART LEGAL e INVERCOBROSA cargan con su propio usuario; SICOSA y COMSATESA las carga un usuario
+personal. REQ tiene sus propias tablas de usuarios (`dbo.Usuarios`, `APP.Usuario`, `CatalogoGestoresAgencia`).
 
 **Recomendación:** si solo carga Cobranza, dejarlo así. Si entran las agencias, limitar cada usuario a sus agencias
 (se puede reutilizar `AppUsuarios.Agencia`). Mientras convivan (P0), definir qué agencias se cargan por cada vía.

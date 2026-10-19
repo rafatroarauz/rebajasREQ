@@ -183,8 +183,11 @@ para los campos bit/fecha/float y el SP hace la conversión.
 - `LoteId` se genera por fila (default `NEWID()`) en la prueba; las cargas de REQ usan **uno por carga**, así que el SP
   real debe hacer lo mismo (un `NEWID()` por ejecución, sin cambios en la app).
 - Qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ (pregunta 0 de `preguntas_req.md`).
-- `TIPO_MORA` trae `#N/D` (1 406 filas) y `SALDO` va vacío en 11 406: el SP decide cómo tratarlos. El archivo mezcla 33
-  periodos (`IDPERIODO`) y la app no valida que sea uno solo.
+- `TIPO_MORA` trae `#N/D` (1 406 filas) y `SALDO` va vacío en 11 406: REQ ya acepta ambos en todas sus agencias, y la
+  propuesta es que el SP los guarde tal cual. El archivo mezcla 33 periodos (`IDPERIODO`), igual que la asignación,
+  así que es lo normal y la app no lo valida.
+- Timeouts con margen (~300 s) en `SP_TIMEOUT_SECONDS` y en el proxy: la versión anterior de `Usp_Aplicar_Rebaja`
+  (hasta el 2026-10-09) tardaba ~117 s; la actual, ~2 s. Datos de la carga de REQ en `preguntas_req.md`.
 - Convertir en **servicio** (NSSM o tarea programada, un solo worker, puerto 8001), regla de firewall del 8001 si se
   accede desde otros equipos (hoy no hay) y HTTPS con `APP_ENV=production` y `COOKIE_SECURE=true`.
 - Seguridad: ahora cualquier usuario puede escribir datos de cualquier agencia; evaluar si hace falta restringirlo.
