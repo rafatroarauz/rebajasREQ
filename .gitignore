@@ -13,6 +13,7 @@ graphify-out/
 *.xlsx
 *.log
 .vite/
+tempCodeRunnerFile*
 
 # Reporte regenerado por Claude Code en cada maquina
 .claude/

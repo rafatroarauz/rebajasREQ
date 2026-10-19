@@ -155,3 +155,7 @@ para los campos bit/fecha/float y el SP hace la conversión.
 
 **Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba
 (`*.xlsx`) y `.claude/` (reporte regenerado por la herramienta de Claude Code).
+
+## Despliegue y mejoras
+
+Ruta de despliegue y lista de mejoras pendientes: [despliegue.md](despliegue.md).

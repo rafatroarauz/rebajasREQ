@@ -45,3 +45,5 @@ npm run dev:back     # :8001
 npm run dev:front    # :5174
 ```
 Producción: `npm run build && npm start` (FastAPI sirve el front en :8001), detrás de HTTPS, `APP_ENV=production`.
+
+Despliegue y mejoras pendientes: [despliegue.md](despliegue.md).
