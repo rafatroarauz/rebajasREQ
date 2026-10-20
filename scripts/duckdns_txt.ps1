@@ -31,5 +31,7 @@ $url = "https://www.duckdns.org/update?domains=${dominio}&token=${token}&verbose
 if ($Accion -eq "create") { $url += "&txt=" + [Uri]::EscapeDataString($Valor) } else { $url += "&txt=&clear=true" }
 
 $respuesta = (Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 30).Content
+# DuckDNS no manda charset: PowerShell 5.1 entrega el cuerpo como bytes
+if ($respuesta -is [byte[]]) { $respuesta = [Text.Encoding]::UTF8.GetString($respuesta) }
 if (-not $respuesta.StartsWith("OK")) { throw "DuckDNS respondio ${respuesta} (${Accion} ${dominio})" }
 "DuckDNS ${Accion} TXT de ${dominio}: OK"
