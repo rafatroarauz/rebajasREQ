@@ -246,6 +246,9 @@ usuario a sus agencias.
 **Propuesta:** `briefing.pickupec.duckdns.org`. REQ ya se publica en `pickupec.duckdns.org` y DuckDNS resuelve cualquier
 subdominio: el nombre **ya apunta** a la IP pública del servidor, sin tocar DNS.
 **Respuesta (2026-10-19):** `briefing.pickupec.duckdns.org`.
+**Cambio (2026-10-20):** **`briefingreq.duckdns.org`**, un dominio propio en la cuenta de DuckDNS del responsable,
+apuntando a la misma IP. Para validar por DNS hay que publicar el TXT con el token de la cuenta dueña del dominio, y
+`pickupec` es de otra cuenta.
 
 ### 8. Certificado TLS
 ¿Viene de la PKI interna o de un certificado de la empresa? ¿Quién lo renueva?
@@ -257,6 +260,8 @@ Al pedirlo hay que dejar guardada la renovación y su tarea programada.
 `*.renewal.json` ni tarea de win-acme. Avisar a quien administre REQ.
 **Respuesta (2026-10-19):** Let's Encrypt con win-acme **solo para el host de Briefing**, con la renovación y su tarea
 programada. El certificado de REQ no se toca: solo se avisa de su vencimiento.
+**Cambio (2026-10-20):** la validación HTTP-01 falló, porque el 80 solo responde desde América y España. El certificado
+se emitió por **DNS-01** con DuckDNS (`scripts/duckdns_txt.ps1`); ver el paso 5.2 de `guia_servidor.md`.
 
 ### 9. Proxy inverso en `OPERACIONES-WEB`
 Necesita:
@@ -266,7 +271,7 @@ Necesita:
   50 449 filas; con el real habrá que medirlo, pero el timeout por defecto del proxy debería bastar).
 
 **Propuesta:** IIS ya corre con URL Rewrite y ARR instalados y el proxy de ARR ya está activo (`proxy enabled="true"`).
-Briefing va en un **sitio nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI) y una
+Briefing va en un **sitio nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` (desde el 2026-10-20, `briefingreq.duckdns.org`) en 80 y 443 (SNI) y una
 regla de rewrite hacia `127.0.0.1:8001`. El `Default Web Site` de REQ (`*:80`, `*:443`, `pickupec.duckdns.org:443`)
 no se toca.
 **Respuesta (2026-10-19):** sitio nuevo de IIS, como en la propuesta. Sin tocar nada de REQ:

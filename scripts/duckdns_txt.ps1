@@ -1,11 +1,12 @@
 # Publica (create) o borra (delete) el TXT de DuckDNS para validar el certificado de Briefing por DNS-01. Lo llama
 # win-acme (C:\win-acme-briefing) al emitir y en cada renovacion; no se ejecuta a mano. Ver guia_servidor.md, paso 5.2.
 #
-# Por que DNS-01: el puerto 80 del servidor solo responde desde America (filtro de red delante del servidor) y Let's
+# Por que DNS-01: el puerto 80 del servidor solo responde desde America y Espana (filtro de red delante) y Let's
 # Encrypt valida HTTP-01 desde varios paises. Por DNS, Let's Encrypt consulta a DuckDNS y no llega al servidor.
 #
-# DuckDNS guarda un solo TXT por dominio y lo responde para cualquier subdominio (_acme-challenge.briefing.<dominio>).
-# Solo cambia el TXT: la IP (registro A) de REQ no se toca.
+# DuckDNS guarda un solo TXT por dominio y lo responde para cualquier subdominio (_acme-challenge.<dominio>). Solo
+# cambia el TXT, no la IP. El dominio es briefingreq.duckdns.org, de la cuenta de DuckDNS del responsable; REQ no se toca.
+# DuckDNS no responde consultas NS ni CNAME: win-acme necesita "AllowDnsSubstitution": false en su settings.json.
 #
 # El token de DuckDNS va en -ArchivoToken, solo en el servidor (nunca en git), legible solo por Administradores y SYSTEM.
 #
@@ -21,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# briefing.pickupec.duckdns.org -> pickupec
+# briefingreq.duckdns.org -> briefingreq
 $partes = $Identificador.ToLower().Split(".")
 if ($partes.Count -lt 3 -or ($partes[-2..-1] -join ".") -ne "duckdns.org") { throw "No es un dominio de DuckDNS: ${Identificador}" }
 $dominio = $partes[-3]

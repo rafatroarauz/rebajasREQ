@@ -107,9 +107,10 @@ Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6,
 
 **App** (desde el 2026-10-20): servicio de Windows `briefingREQ` (NSSM, cuenta `LocalService`, un worker,
 `127.0.0.1:8001`) desde `C:\apps\briefingREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
-**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://briefing.pickupec.duckdns.org`,
-pero staging y SP `Briefing_Prueba_*`). Detrás del sitio de IIS `briefing` y la granja de ARR `briefing`; falta el
-certificado (paso 5.2 de `despliegue.md`). La prueba anterior, que corría con `npm start` desde
+**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://briefingreq.duckdns.org`,
+pero staging y SP `Briefing_Prueba_*`). Detrás del sitio de IIS `briefing` y la granja de ARR `briefing`, en
+**`https://briefingreq.duckdns.org`**, con certificado de Let's Encrypt validado por DNS con DuckDNS y renovación
+programada propia (`win-acme-briefing`). Detalle en el paso 5.2 de `guia_servidor.md`. La prueba anterior, que corría con `npm start` desde
 `C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el Python del perfil de `OPCWEB`.
 Su `backend/.env` (solo en el servidor, fuera de git) era:
 `DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,
@@ -174,7 +175,9 @@ para los campos bit/fecha/float y el SP hace la conversión.
     proxy ya activo;
   - certificado de Let's Encrypt emitido con win-acme, **sin renovación programada** (vence el 2027-01-12);
   - el firewall solo abre 80 y 443.
-  Propuesta para Briefing: `briefing.pickupec.duckdns.org` (ya resuelve) en un sitio propio de IIS.
+  Briefing está en un sitio propio de IIS, con el dominio `briefingreq.duckdns.org`. Al principio se pensó en
+  `briefing.pickupec.duckdns.org`, pero `pickupec` es de otra cuenta de DuckDNS.
+  El puerto 80 solo responde desde América y España, así que el certificado se valida por DNS (DNS-01) y no por HTTP.
   Hosting (2026-10-19): en este mismo servidor, montado ya en modo prueba (contra `Briefing_Prueba_*`); no en
   Vercel, que no llegaría a la BD (1433 cerrado) ni conserva el estado en memoria de la app.
 - **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
@@ -200,17 +203,17 @@ para los campos bit/fecha/float y el SP hace la conversión.
   - SP real `008` y staging real `007` (objetos nuevos; `Usp_Aplicar_Rebaja` se llama sin cambios);
   - el SP descarta `IDPERIODO`/`CANAL`/`Abono`, usa un `LoteId` por carga y guarda los datos tal cual, como REQ;
   - cualquier usuario de la app carga cualquier agencia (sin cambios de código);
-  - `briefing.pickupec.duckdns.org`, Let's Encrypt con win-acme solo para Briefing, sitio nuevo de IIS con granja de
+  - dominio `briefingreq.duckdns.org` (2026-10-20; antes `briefing.pickupec.duckdns.org`), Let's Encrypt con win-acme solo para Briefing, sitio nuevo de IIS con granja de
     ARR propia (el timeout global de ARR no se toca) y acceso público con el límite de login.
 
   Las mejoras a `Usp_Aplicar_Rebaja`, agregar columnas al destino y renovar el certificado de REQ quedan fuera.
 
-**Avance y pendientes** (2026-10-20): ~66 % del plan hecho. El código está terminado y los scripts SQL reales están
+**Avance y pendientes** (2026-10-20): ~70 % del plan hecho. El código está terminado y los scripts SQL reales están
 escritos, pero sin ejecutar. Lo que falta, en orden y con quién lo hace, está en el plan de
 [despliegue.md](despliegue.md) (etapas 1 a 6); las decisiones, en [preguntas_req.md](preguntas_req.md).
 La etapa 1 (desde local) está hecha: [resumen_req.md](resumen_req.md) para REQ y [guia_servidor.md](guia_servidor.md)
-con los comandos del servidor. Hosting (2026-10-20): etapa 4 hecha y etapa 5 hasta el **paso 5.2 (certificado), que
-quedó sin empezar**; se retoma ahí. En paralelo sigue pendiente pasarle el resumen a REQ, acordar la ventana y hacer
+con los comandos del servidor. Hosting (2026-10-20): en modo prueba está terminado (etapa 4 y pasos 5.0 a 5.3).
+Briefing responde en `https://briefingreq.duckdns.org` y la carga de prueba dio OK. Sigue pendiente pasarle el resumen a REQ, acordar la ventana y hacer
 el respaldo completo de la BD (paso 3.1 de la guía).
 
 **Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba

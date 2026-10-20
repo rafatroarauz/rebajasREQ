@@ -23,18 +23,24 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
 | 2 Decisiones | 15 % | ~90 % | Decididas (2026-10-19); falta pasarle a REQ el resumen y acordar la ventana del `009` y del piloto |
 | 3 Base de datos | 20 % | ~40 % | Scripts escritos; falta respaldo, OK de REQ, ejecutarlos, `009`, rotar la clave |
 | 4 Servidor | 20 % | 100 % | Hecho (2026-10-20), en modo prueba: servicio `briefingREQ` en marcha |
-| 5 Dominio y HTTPS | 10 % | ~50 % | 5.0, 5.1 y 5.3 hechos; **sigue el 5.2** (certificado), después 5.5 |
+| 5 Dominio y HTTPS | 10 % | ~90 % | 5.0 a 5.3 hechos (certificado el 2026-10-20); falta el 5.5 |
 | 6 Puesta en marcha | 15 % | 0 % | Limpieza, usuarios, prueba de humo, piloto, monitoreo |
-| **Total** | | **~66 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
+| **Total** | | **~70 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
 
-**Dónde quedamos (2026-10-20)**: la etapa 4 terminada y la 5 hasta el **paso 5.2, sin empezar**. Mañana se sigue por el
-5.2 de [guia_servidor.md](guia_servidor.md): copia `C:\win-acme-briefing`, `ClientName` propio y `wacs.exe`. Hace falta
-el id del sitio `briefing` (lo saca el propio comando) y un correo para Let's Encrypt. Estado del servidor:
+**Dónde quedamos (2026-10-20)**: el hosting en modo prueba está terminado. Briefing responde en
+**`https://briefingreq.duckdns.org`**, con su certificado y su renovación. La carga de `Book1.xlsx` con `prueba` dio
+OK desde fuera. Lo siguiente es la ruta crítica (2.1 → etapa 3) y el 5.5. Estado del servidor:
 - servicio `briefingREQ` (NSSM, `LocalService`) en marcha en `127.0.0.1:8001`, desde `C:\apps\briefingREQ`, con
   `.env.production` en modo prueba (`Briefing_Prueba_*`); `/api/health` → 200;
 - Python 3.13.14 en `C:\Python313` (paquete NuGet) y NSSM en `C:\nssm`; tarea «Briefing limpiar logs» creada;
 - sitio de IIS `briefing` (pool `briefing`, `C:\inetpub\briefing`) y granja de ARR `briefing` → `127.0.0.1:8001`,
-  timeout 5 min; responde 301 hacia https y deja pasar `/.well-known/acme-challenge/`. REQ sigue igual (200 en https);
+  timeout 5 min; bindings `http` y `https` de `briefingreq.duckdns.org` (el 80 responde 301 hacia https). REQ sigue
+  igual (200 en https);
+- certificado de Let's Encrypt de `briefingreq.duckdns.org`, emitido con `C:\win-acme-briefing` (`ClientName`
+  `win-acme-briefing`, `AllowDnsSubstitution` en `false`). La validación es por DNS (DNS-01): `scripts\duckdns_txt.ps1`
+  publica el TXT con el token guardado en `C:\ProgramData\win-acme-briefing\duckdns_token.txt`. La tarea
+  `win-acme-briefing renew (...)` está en Ready y la próxima renovación es después del 2026-12-14;
+- el puerto 80 del servidor solo responde desde América y España (filtro de red delante), por eso no se usa HTTP-01;
 - la prueba vieja (`C:\briefREQ\briefingREQ-main`, `npm start`) está parada y **no vuelve a arrancar**: el instalador de
   Python dejó incompleto el Python del perfil de `OPCWEB` (ver 4.2). Pendiente: desinstalar los restos de «Python
   3.13.14» de `C:\Program Files\Python313` y, si se quiere, reinstalar el de `OPCWEB`;
@@ -65,7 +71,7 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [x] **2.5** El SP descarta `IDPERIODO`/`CANAL`/`Abono`; un `LoteId` por carga; datos tal cual, como REQ; la app no
       avisa por varios `IDPERIODO`.
 - [x] **2.6** Quién carga: se deja como está (cualquier usuario de la app, creados por el responsable).
-- [x] **2.7** Dominio `briefing.pickupec.duckdns.org`; Let's Encrypt con win-acme solo para Briefing; sitio nuevo de
+- [x] **2.7** Dominio `briefing.pickupec.duckdns.org`, que el 2026-10-20 pasó a **`briefingreq.duckdns.org`** (ver 5.2); Let's Encrypt con win-acme solo para Briefing; sitio nuevo de
       IIS con granja de ARR propia; acceso público con el límite de login.
 - [ ] **2.1** Pasarle a REQ [resumen_req.md](resumen_req.md) y acordar la ventana del `009` y del piloto, y que
       SMART LEGAL no cargue por REQ mientras dure.
@@ -113,13 +119,15 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [x] **5.0** Comprobaciones previas de solo lectura (2026-10-20): sin reglas globales de rewrite ni granjas; REQ con
       bindings comodín en 80/443 más `pickupec.duckdns.org` con SNI; sin renovaciones ni tareas de win-acme. Falta ver
       `ClientName`/`ConfigurationPath` de `C:\win-acme\settings.json` antes del 5.2.
-- [x] **5.1** (2026-10-20; falta el binding 443, que lo crea win-acme en el 5.2) Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI). Granja de
+- [x] **5.1** (2026-10-20; el binding 443 lo creó win-acme en el 5.2) Sitio **nuevo** de IIS con bindings de host `briefingreq.duckdns.org` (antes `briefing.pickupec.duckdns.org`) en 80 y 443 (SNI). Granja de
       ARR propia (`briefing`, servidor `127.0.0.1:8001`, timeout 300 s) y regla de rewrite **del sitio** hacia esa
       granja, enviando `X-Forwarded-For`. Al crear la granja, **rechazar** la regla global que ofrece IIS. URL Rewrite y
       ARR ya están instalados y el proxy activo. No se toca el `Default Web Site` de REQ ni los ajustes globales de ARR.
-- [ ] **5.2** ⏸ **Aquí quedamos (2026-10-20), sin empezar.** Certificado de Let's Encrypt con una **copia propia** de win-acme (`C:\win-acme-briefing`, con
-      `ClientName` propio, para que su tarea no renueve también el certificado de REQ), validación HTTP-01 por el 80,
-      **dejando la renovación programada**. Redirigir 80 → 443 y activar HSTS.
+- [x] **5.2** (2026-10-20) Certificado de Let's Encrypt con una **copia propia** de win-acme (`C:\win-acme-briefing`,
+      con `ClientName` propio, para que su tarea no renueve también el certificado de REQ), con la renovación
+      programada. Redirección 80 → 443 y HSTS desde el `web.config`. HTTP-01 falló, porque el 80 solo responde desde
+      América y España. Se validó por **DNS-01** con DuckDNS (`scripts/duckdns_txt.ps1`), en un dominio propio,
+      `briefingreq.duckdns.org`: `pickupec` no está en la cuenta de DuckDNS del responsable.
 - [x] **5.3** (2026-10-20, con el `web.config` del 5.1) Límite de subida en el `web.config` del sitio (30 MB en IIS; la app corta a 25 con `MAX_UPLOAD_MB`; el
       Excel real pesa ~4 MB). Ya viene en `deploy/iis/web.config`. El timeout lo da la granja (5.1); si no se usa granja, `SP_TIMEOUT_SECONDS` menor a 120 s en
       `.env.production`.

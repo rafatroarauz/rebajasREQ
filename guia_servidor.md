@@ -17,7 +17,7 @@ El hosting (servicio + IIS + HTTPS) no depende de la etapa 3. Se monta ahora apu
    `DB_PASSWORD` es la clave actual de `briefing_app` (la del `backend\.env` de la prueba en
    `C:\briefREQ\briefingREQ-main`). Copiar también su `DB_TRUST_SERVER_CERTIFICATE`.
 2. Hacer los pasos **5.1 y 5.2**, y probar como en «Verificación» del 5.2.
-3. Entrar a `https://briefing.pickupec.duckdns.org` con el usuario `prueba` y cargar `Book1.xlsx`. El historial debe
+3. Entrar a `https://briefingreq.duckdns.org` con el usuario `prueba` y cargar `Book1.xlsx`. El historial debe
    mostrar OK.
 
 No hacer el **3.4** todavía: quita los permisos de prueba que la app usa en este modo.
@@ -104,7 +104,7 @@ notepad backend\.env.production
 Completar estos valores:
 - `JWT_SECRET`: el que imprimió el comando de arriba;
 - `DB_PASSWORD`: la clave del paso 3.4;
-- `FRONTEND_ORIGIN=https://briefing.pickupec.duckdns.org`.
+- `FRONTEND_ORIGIN=https://briefingreq.duckdns.org`.
 
 Lo demás ya trae los objetos reales y `SP_TIMEOUT_SECONDS=300`. Si SQL Server no tiene un certificado válido,
 poner `DB_TRUST_SERVER_CERTIFICATE=yes` (la prueba ya conectaba así). No copiar el `.env` de pruebas.
@@ -162,66 +162,99 @@ Copy-Item C:\apps\briefingREQ\deploy\iis\web.config C:\inetpub\briefing\
 & $ac set config -section:webFarms /"[name='briefing'].[address='127.0.0.1'].applicationRequestRouting.httpPort:8001" /commit:apphost
 & $ac set config -section:webFarms /"[name='briefing'].applicationRequestRouting.protocol.timeout:00:05:00" /commit:apphost
 & $ac add apppool /name:briefing /managedRuntimeVersion:""
-& $ac add site /name:briefing /physicalPath:C:\inetpub\briefing /bindings:"http/*:80:briefing.pickupec.duckdns.org"
+& $ac add site /name:briefing /physicalPath:C:\inetpub\briefing /bindings:"http/*:80:briefingreq.duckdns.org"
 & $ac set app "briefing/" /applicationPool:briefing
 & $ac list site briefing   # anotar el id del sitio para el paso 5.2
 ```
-Probar `http://briefing.pickupec.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
+Probar `http://briefingreq.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
 lo esperado hasta el 5.2.
 
-**5.2 Certificado con win-acme y renovación.** Copia propia de win-acme con otro `ClientName`: guarda sus
-renovaciones en `C:\ProgramData\win-acme-briefing` y su tarea programada se llama `win-acme-briefing renew (...)`, así
-que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vacío (en `C:\win-acme` está en `null`,
-revisado el 2026-10-20): si la copia trae una ruta, seguiría usando la carpeta de REQ. La instalación `C:\win-acme` de
-REQ no se usa ni se toca.
+**5.2 Certificado con win-acme y renovación** (hecho el 2026-10-20). Copia propia de win-acme con otro
+`ClientName`: guarda sus renovaciones en `C:\ProgramData\win-acme-briefing` y su tarea programada se llama
+`win-acme-briefing renew (...)`, así que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vacío
+(en `C:\win-acme` está en `null`, revisado el 2026-10-20): si la copia trae una ruta, seguiría usando la carpeta de REQ.
+La instalación `C:\win-acme` de REQ no se usa ni se toca.
 
-La validación es **por DNS (DNS-01)**, no por HTTP. El 2026-10-20 la validación HTTP-01 falló: Let's Encrypt valida
-desde varios países, y el puerto 80 del servidor (también el de REQ) solo responde desde América y España; según
-check-host.net, desde el resto da timeout. Por DNS, Let's Encrypt consulta a DuckDNS y no llega al servidor.
-`scripts\duckdns_txt.ps1` publica y borra el TXT con la API de DuckDNS. Solo cambia el TXT del dominio `pickupec`, no su
-IP. Hace falta el **token de la cuenta de DuckDNS** que tiene `pickupec.duckdns.org`. Se guarda solo en el servidor,
-en un archivo que solo leen Administradores y SYSTEM (la tarea de renovación corre como SYSTEM).
+**Dominio propio y validación por DNS (DNS-01).** Lo que pasó el 2026-10-20:
+- **HTTP-01 falló.** Let's Encrypt valida desde varios países, y el puerto 80 del servidor (también el de REQ) solo
+  responde desde América y España; desde el resto da timeout (comprobado con check-host.net). Por DNS, Let's Encrypt
+  consulta a DuckDNS y no llega al servidor.
+- **Cambio de nombre.** El TXT tiene que publicarse con el token de la cuenta de DuckDNS dueña del dominio, y
+  `pickupec` no está en la cuenta del responsable. Por eso Briefing pasó de `briefing.pickupec.duckdns.org` a un
+  dominio propio, **`briefingreq.duckdns.org`** (cuenta de DuckDNS del responsable, IP `190.56.16.75`). REQ no se toca.
+- **Script.** `scripts\duckdns_txt.ps1` publica y borra el TXT con la API de DuckDNS. El token se guarda solo en el
+  servidor, en un archivo que solo leen Administradores y SYSTEM (la tarea de renovación corre como SYSTEM).
+- **Ajuste en `settings.json`.** DuckDNS no responde consultas NS ni CNAME, y win-acme busca un CNAME antes de validar.
+  Por eso la copia lleva `"AllowDnsSubstitution": false`.
+
+Pegar los comandos **de a uno**: las líneas largas se cortan al pegarlas en la consola, y un texto que no es comando
+deja PowerShell esperando con `>>` (salir con Ctrl+C).
 ```powershell
-# 1. Copia de win-acme con ClientName propio (ya hecho el 2026-10-20; re-ejecutable)
+# 0. En duckdns.org (cuenta del responsable): crear "briefingreq" con IP 190.56.16.75, no la IP del navegador
+$dom = "briefingreq.duckdns.org"
+$dns = "C:\apps\briefingREQ\scripts\duckdns_txt.ps1"
+$ac = "$env:windir\system32\inetsrv\appcmd.exe"
+
+# 1. Copia de win-acme con ClientName propio y sin sustitución de DNS (re-ejecutable)
 if (-not (Test-Path C:\win-acme-briefing)) { Copy-Item C:\win-acme C:\win-acme-briefing -Recurse }
 cd C:\win-acme-briefing
 $cfg = Get-Content settings.json -Raw
-[IO.File]::WriteAllText("C:\win-acme-briefing\settings.json", ($cfg -replace '"ClientName":\s*"win-acme"', '"ClientName": "win-acme-briefing"'))
-Select-String settings.json -Pattern 'ClientName|ConfigurationPath'   # "win-acme-briefing" y null: si no, parar
+$cfg = $cfg -replace '"ClientName":\s*"win-acme"', '"ClientName": "win-acme-briefing"'
+$cfg = $cfg -replace '"AllowDnsSubstitution":\s*true', '"AllowDnsSubstitution": false'
+[IO.File]::WriteAllText("C:\win-acme-briefing\settings.json", $cfg)
+Select-String settings.json -Pattern 'ClientName|ConfigurationPath|AllowDnsSubstitution' | ForEach-Object Line
 
-# 2. Token de DuckDNS (no se muestra en pantalla); solo Administradores (S-1-5-32-544) y SYSTEM (S-1-5-18)
+# 2. Token de DuckDNS: pegarlo en el Bloc de notas, guardar y cerrar; debe dar 8,4,4,4,12
 $tok = "C:\ProgramData\win-acme-briefing\duckdns_token.txt"
-$s = Read-Host "Token de DuckDNS" -AsSecureString
-[IO.File]::WriteAllText($tok, [Net.NetworkCredential]::new("", $s).Password)
+notepad $tok
 icacls $tok /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"
+((Get-Content $tok -Raw).Trim() -split '-' | ForEach-Object Length) -join ','
 
-# 3. Prueba del script sin Let's Encrypt: el TXT debe salir "prueba-briefing" y luego vacío
-$dns = "C:\apps\briefingREQ\scripts\duckdns_txt.ps1"
-powershell -ExecutionPolicy Bypass -File $dns create briefing.pickupec.duckdns.org _acme-challenge.briefing.pickupec.duckdns.org prueba-briefing
-nslookup -type=TXT _acme-challenge.briefing.pickupec.duckdns.org 8.8.8.8
-powershell -ExecutionPolicy Bypass -File $dns delete briefing.pickupec.duckdns.org _acme-challenge.briefing.pickupec.duckdns.org prueba-briefing
+# 3. Prueba del script sin Let's Encrypt: create OK, TXT "prueba-briefing", delete OK
+powershell -ExecutionPolicy Bypass -File $dns create $dom "_acme-challenge.$dom" prueba-briefing
+nslookup -type=TXT "_acme-challenge.$dom" 8.8.8.8
+powershell -ExecutionPolicy Bypass -File $dns delete $dom "_acme-challenge.$dom" prueba-briefing
 
 # 4. Certificado y renovación (si el paso 3 no dio OK, parar)
-$id = & "$env:windir\system32\inetsrv\appcmd.exe" list site briefing /text:id
-.\wacs.exe --source iis --siteid $id --host briefing.pickupec.duckdns.org --validationmode dns-01 --validation script --dnsscript $dns --installation iis --accepttos
+$id = & $ac list site briefing /text:id
+$a = @("--source", "iis", "--siteid", $id, "--host", $dom)
+$a += @("--validationmode", "dns-01", "--validation", "script")
+$a += @("--dnsscript", $dns, "--installation", "iis", "--accepttos")
+.\wacs.exe @a
 .\wacs.exe --setuptaskscheduler
-Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State   # solo la de win-acme-briefing es nueva
-Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') }   # solo la de briefing
+Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State
+Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') } | ForEach-Object FullName
+& $ac list site briefing   # http y https de briefingreq.duckdns.org
 ```
 La cuenta ACME de `win-acme-briefing` ya existe (2026-10-20, con el correo del responsable). En una instalación nueva
-se agrega `--emailaddress` con un correo real. Si en la primera línea de salida de
-`wacs.exe` no aparece `win-acme-briefing`, parar: está usando la configuración de REQ. win-acme ejecuta el script con
-`create`/`delete` y el nombre y valor del registro, y crea el binding 443 con SNI en el sitio `briefing`. La
-redirección 80 → 443, HSTS y el límite de subida ya vienen en el `web.config` (pasos 5.2 y 5.3).
+se agrega `--emailaddress` con un correo real. Si en la primera línea de salida de `wacs.exe` no aparece
+`win-acme-briefing`, parar: está usando la configuración de REQ. win-acme ejecuta el script con `create`/`delete` y el
+nombre y valor del registro, y crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el
+límite de subida ya vienen en el `web.config` (pasos 5.2 y 5.3).
+
+Resultado del 2026-10-20: certificado emitido para `briefingreq.duckdns.org` (store `WebHosting`), binding
+`https/*:443:briefingreq.duckdns.org` en el sitio `briefing`, renovación guardada (la próxima, después del
+2026-12-14) y tarea `win-acme-briefing renew (...)` en Ready. Desde fuera respondieron http → https, `/api/health` y
+REQ; la carga de `Book1.xlsx` con `prueba` quedó OK.
+
+**Si se cambia el dominio** (como el paso de `briefing.pickupec` a `briefingreq` del 2026-10-20), en el sitio y en la app:
+```powershell
+& $ac set site /site.name:briefing "/-bindings.[protocol='http',bindingInformation='*:80:<dominio viejo>']"
+& $ac set site /site.name:briefing "/+bindings.[protocol='http',bindingInformation='*:80:$dom']"
+$envf = "C:\apps\briefingREQ\backend\.env.production"
+[IO.File]::WriteAllLines($envf, [string[]]((Get-Content $envf) -replace '^FRONTEND_ORIGIN=.*', "FRONTEND_ORIGIN=https://$dom"))
+C:\nssm\nssm.exe restart briefingREQ
+```
+Después se repiten los pasos 3 y 4.
 
 **Verificación**. El servidor está detrás de NAT y no llega a su propia IP pública: con el nombre público, `curl` da
 timeout desde el servidor (también con REQ). Estos tres se corren **desde fuera** (otro equipo o un celular con datos).
 Desde el servidor se prueba contra `127.0.0.1`, por ejemplo
-`curl.exe -sI -H "Host: briefing.pickupec.duckdns.org" http://127.0.0.1/` o, para el 443,
-`curl.exe -s --resolve briefing.pickupec.duckdns.org:443:127.0.0.1 https://briefing.pickupec.duckdns.org/api/health`.
+`curl.exe -sI -H "Host: briefingreq.duckdns.org" http://127.0.0.1/` o, para el 443,
+`curl.exe -s --resolve briefingreq.duckdns.org:443:127.0.0.1 https://briefingreq.duckdns.org/api/health`.
 ```powershell
-curl.exe -sI http://briefing.pickupec.duckdns.org/            # 301 hacia https
-curl.exe -s https://briefing.pickupec.duckdns.org/api/health  # {"ok":true}
+curl.exe -sI http://briefingreq.duckdns.org/            # 301 hacia https
+curl.exe -s https://briefingreq.duckdns.org/api/health  # {"ok":true}
 curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue respondiendo como antes
 ```
 
@@ -236,7 +269,7 @@ curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue
    ```
    El usuario `prueba` se borra en SSMS (como `sa`) con `DELETE dbo.AppUsuarios WHERE Username = N'prueba';`.
    Su historial queda en `AppCargas`.
-3. **6.3** Prueba de humo en `https://briefing.pickupec.duckdns.org`: login → vista previa → carga → historial OK.
+3. **6.3** Prueba de humo en `https://briefingreq.duckdns.org`: login → vista previa → carga → historial OK.
 4. **6.4** Piloto con SMART LEGAL (que esa agencia no cargue por REQ mientras dure) y después
    `backend\sql\consultas\revision_piloto.sql`. Pegar el resultado.
 5. **6.5** Monitoreo:
