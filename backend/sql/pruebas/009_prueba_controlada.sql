@@ -4,15 +4,17 @@
 -- OJO: a diferencia de 005/006, ESTE SCRIPT ESCRIBE EN TABLAS DE REQ, a través de dbo.sp_Briefing_Aplicar_Rebaja:
 -- Tbl_Rebaja_Retiro_Equipos (la agencia) y Tbl_Asignacion_Retiro_Equipo (vía Usp_Aplicar_Rebaja).
 --
--- Idea: la staging de prueba tiene las filas de Book1.xlsx, el mismo archivo que REQ cargó para SMART LEGAL el
--- 2026-10-17. Si el SP real reaplica esos datos, el destino y la asignación deben quedar IGUALES (salvo LoteId,
+-- Idea: la staging de prueba tiene las filas del ÚLTIMO Excel que REQ cargó para la agencia (subido antes a Briefing
+-- en modo prueba). Si el SP real reaplica esos datos, el destino y la asignación deben quedar IGUALES (salvo LoteId,
 -- fecha, archivo y usuario). Cualquier otra diferencia es un error de conversión del SP: se corrige antes de producción.
+-- Si REQ vuelve a cargar la agencia después, hay que subir ese Excel nuevo a Briefing: si no, el paso 0 se detiene.
 --
 -- Pasos (un solo lote; se detiene con un mensaje si falla alguna comprobación, sin haber escrito nada):
 -- Requisitos: 007/008 ejecutados y el 000 corrido después; la staging de prueba sin limpiar (006 la vacía).
 --
 --   0) Comprobaciones: respaldo completo de la BD de menos de 24 h, 007/008 creados, permisos de briefing_app,
---      la agencia en la staging de prueba con las mismas filas que en el destino, respaldos propios aún no creados.
+--      la agencia en la staging de prueba con las mismas filas (cantidad y contenido) que en el destino, respaldos
+--      propios aún no creados.
 --   1) Respaldo propio: las rebajas de la agencia y APLICA/SALDO de toda la asignación (tablas Briefing_Prueba_Respaldo_*).
 --   2) Copia la agencia de Briefing_Prueba_Staging a la staging real.
 --   3) Ejecuta el SP real COMO briefing_app (EXECUTE AS), midiendo la duración.
@@ -26,7 +28,7 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 DECLARE @Agencia NVARCHAR(100) = N'SMART LEGAL';
-DECLARE @Archivo NVARCHAR(260) = N'Briefing prueba controlada (Book1.xlsx)';  -- así se distingue de las cargas de REQ
+DECLARE @Archivo NVARCHAR(260) = N'Briefing prueba controlada';  -- así se distingue de las cargas de REQ
 DECLARE @Usuario NVARCHAR(256) = N'briefing-prueba';
 
 -- ---- 0) Comprobaciones ----
@@ -57,6 +59,23 @@ IF @FilasStaging = 0 OR @FilasStaging <> @FilasDestino
 BEGIN
     RAISERROR('Detenido: la staging de prueba tiene %d filas de la agencia y el destino %d (deben coincidir)', 16, 1,
               @FilasStaging, @FilasDestino);
+    RETURN;
+END
+-- Mismo contenido (columnas de texto; las demás las convierte el SP): con otro Excel el SP pisaría la carga de REQ
+DECLARE @Distintas INT = (SELECT COUNT(*) FROM (
+    SELECT CAST(CONTRATO AS NVARCHAR(200)) c, CAST(NUMERO_SERIE AS NVARCHAR(200)) n, CAST(TIPO AS NVARCHAR(200)) t,
+           CAST(ESTADO_PRODUCTO AS NVARCHAR(200)) e, CAST(TIPO_MORA AS NVARCHAR(200)) m,
+           CAST(Gestion_Agencia AS NVARCHAR(4000)) g, CAST(OBS_FINAL AS NVARCHAR(4000)) o
+    FROM dbo.Briefing_Prueba_Staging WHERE AGENCIA = @Agencia
+    EXCEPT
+    SELECT CAST(CONTRATO AS NVARCHAR(200)), CAST(NUMERO_SERIE AS NVARCHAR(200)), CAST(TIPO AS NVARCHAR(200)),
+           CAST(ESTADO_PRODUCTO AS NVARCHAR(200)), CAST(TIPO_MORA AS NVARCHAR(200)),
+           CAST(Gestion_Agencia AS NVARCHAR(4000)), CAST(OBS_FINAL AS NVARCHAR(4000))
+    FROM dbo.Tbl_Rebaja_Retiro_Equipos WHERE AGENCIA = @Agencia) x);
+IF @Distintas > 0
+BEGIN
+    RAISERROR('Detenido: %d filas de la staging de prueba no están en el destino: REQ cargó otro Excel; súbelo a Briefing', 16, 1,
+              @Distintas);
     RETURN;
 END
 IF OBJECT_ID(N'dbo.Briefing_Prueba_Respaldo_Rebaja', 'U') IS NOT NULL

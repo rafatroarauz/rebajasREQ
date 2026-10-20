@@ -1,6 +1,6 @@
 # Briefing: qué necesita saber y aprobar REQ
 
-Briefing es una app aparte (sitio propio de IIS en el mismo servidor). Reemplaza, para las agencias que se pasen a
+Briefing es una app aparte (sitio propio de IIS en el mismo servidor, en `https://briefingreq.duckdns.org`). Reemplaza, para las agencias que se pasen a
 ella, la carga de rebajas de REQ: hace lo mismo (borra la agencia, inserta su Excel y ejecuta
 `dbo.Usp_Aplicar_Rebaja`), pero en una sola transacción.
 

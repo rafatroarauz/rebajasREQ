@@ -52,7 +52,10 @@ Copiar el `.bak` fuera del servidor.
 `backend\sql\000_login_briefing_app.sql`. Antes de correr el `000`, cambiar en la copia local `CAMBIA_ESTA_CLAVE` por
 la clave actual. Esa copia no se commitea. Ya no debe imprimir ningún «Pendiente».
 
-**3.3 Prueba controlada**: ejecutar `backend\sql\pruebas\009_prueba_controlada.sql` **antes** del `006`. El script
+**3.3 Prueba controlada**. Antes, subir a Briefing (modo prueba, usuario `prueba`) el **último Excel que REQ cargó
+para SMART LEGAL**. Al 2026-10-20 es `SMART LEGAL_Rebaja_Retiro_equipos_20261019.xlsx`; `Book1.xlsx` ya no coincide.
+Si REQ vuelve a cargar la agencia, el `009` se detiene en el paso 0 y hay que subir el Excel nuevo.
+Después, ejecutar `backend\sql\pruebas\009_prueba_controlada.sql` **antes** del `006`. El script
 se verifica solo: pegar los mensajes y las tablas a) a d). Lo esperado:
 - a) 50 449 filas, 1 lote y `fila_min` = 2;
 - b) 0 y 0;

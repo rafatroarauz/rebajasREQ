@@ -88,7 +88,10 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [ ] **3.3** Prueba controlada `pruebas/009_prueba_controlada.sql`, en una ventana acordada con REQ y **antes** de
       vaciar la staging de prueba con el `006`. Lo que revisa:
       - que haya un respaldo completo de menos de 24 h;
-      - que SMART LEGAL tenga las mismas filas en la staging de prueba que en el destino.
+      - que SMART LEGAL tenga las mismas filas (cantidad y contenido) en la staging de prueba que en el destino.
+
+      REQ volvió a cargar SMART LEGAL el 2026-10-20, con `SMART LEGAL_Rebaja_Retiro_equipos_20261019.xlsx` (50 449
+      filas, 409 distintas del `..._20261016.xlsx` que se subió a Briefing ese día). Antes del `009` hay que subir ese Excel a Briefing en modo prueba.
 
       Después hace un respaldo propio, ejecuta el SP como `briefing_app`, mide la duración y verifica destino y
       asignación sin diferencias, un solo `LoteId` y `FilaNumero` desde 2. El responsable pega el resultado en el chat
