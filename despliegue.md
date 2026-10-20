@@ -96,12 +96,16 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [ ] **4.6** Programar la limpieza de logs del paso 1.3.
 
 ## Etapa 5 — Dominio y HTTPS (Responsable)
+- [x] **5.0** Comprobaciones previas de solo lectura (2026-10-20): sin reglas globales de rewrite ni granjas; REQ con
+      bindings comodín en 80/443 más `pickupec.duckdns.org` con SNI; sin renovaciones ni tareas de win-acme. Falta ver
+      `ClientName`/`ConfigurationPath` de `C:\win-acme\settings.json` antes del 5.2.
 - [ ] **5.1** Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI). Granja de
       ARR propia (`briefing`, servidor `127.0.0.1:8001`, timeout 300 s) y regla de rewrite **del sitio** hacia esa
       granja, enviando `X-Forwarded-For`. Al crear la granja, **rechazar** la regla global que ofrece IIS. URL Rewrite y
       ARR ya están instalados y el proxy activo. No se toca el `Default Web Site` de REQ ni los ajustes globales de ARR.
-- [ ] **5.2** Certificado de Let's Encrypt con win-acme (`C:\win-acme`, validación HTTP-01 por el 80), **dejando la
-      renovación programada**. Redirigir 80 → 443 y activar HSTS.
+- [ ] **5.2** Certificado de Let's Encrypt con una **copia propia** de win-acme (`C:\win-acme-briefing`, con
+      `ClientName` propio, para que su tarea no renueve también el certificado de REQ), validación HTTP-01 por el 80,
+      **dejando la renovación programada**. Redirigir 80 → 443 y activar HSTS.
 - [ ] **5.3** Límite de subida en el `web.config` del sitio (30 MB en IIS; la app corta a 25 con `MAX_UPLOAD_MB`; el
       Excel real pesa ~4 MB). Ya viene en `deploy/iis/web.config`. El timeout lo da la granja (5.1); si no se usa granja, `SP_TIMEOUT_SECONDS` menor a 120 s en
       `.env.production`.

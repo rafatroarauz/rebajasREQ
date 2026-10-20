@@ -120,6 +120,28 @@ schtasks /Create /TN "Briefing limpiar logs" /SC DAILY /ST 03:00 /RU SYSTEM /F /
 
 ## Etapa 5 — Dominio y HTTPS
 
+**5.0 Comprobaciones previas (solo lectura; pegar el resultado antes de seguir)**
+```powershell
+$ac = "$env:windir\system32\inetsrv\appcmd.exe"
+& $ac list site
+& $ac list config -section:system.webServer/rewrite/globalRules
+& $ac list config -section:webFarms
+Get-ChildItem C:\ProgramData\win-acme -Recurse -Filter *.renewal.json | Select-Object FullName, LastWriteTime
+Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State
+Get-ChildItem C:\win-acme -Filter settings*.json | Select-Object Name
+Select-String C:\win-acme\settings.json -Pattern 'ClientName|ConfigurationPath'
+```
+Resultado del 2026-10-20: sin reglas globales ni granjas; REQ tiene `http/*:80:`, `https/*:443:` y
+`https/*:443:pickupec.duckdns.org` (los bindings con host de Briefing tienen prioridad sobre los comodines); no hay
+renovaciones en `C:\ProgramData\win-acme` ni tareas `win-acme*`.
+
+Qué se busca:
+- **Reglas globales de rewrite** (`globalRules`): se aplican a todos los sitios **antes** que las del sitio. Si REQ
+  tiene una sin condición de `{HTTP_HOST}`, mandaría el tráfico de Briefing a REQ: no seguir hasta revisarla.
+- **Renovaciones de win-acme**: si ya existe la de `pickupec.duckdns.org`, una tarea de renovación de esa instalación
+  renovaría también el certificado de REQ y le cambiaría el binding. Por eso Briefing usa su propia copia de win-acme
+  (paso 5.2).
+
 **5.1 Sitio de IIS y granja de ARR.** Se hace por `appcmd` para que IIS no ofrezca la regla global de la granja.
 ```powershell
 $ac = "$env:windir\system32\inetsrv\appcmd.exe"
@@ -137,15 +159,23 @@ Copy-Item C:\apps\briefingREQ\deploy\iis\web.config C:\inetpub\briefing\
 Probar `http://briefing.pickupec.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
 lo esperado hasta el 5.2.
 
-**5.2 Certificado con win-acme y renovación**
+**5.2 Certificado con win-acme y renovación.** Copia propia de win-acme con otro `ClientName`: guarda sus
+renovaciones en `C:\ProgramData\win-acme-briefing` y su tarea programada se llama `win-acme-briefing renew (...)`, así
+que solo renueva Briefing. `ConfigurationPath` tiene que quedar vacío: si la copia trae una ruta, seguiría usando la
+carpeta de REQ. La instalación `C:\win-acme` de REQ no se usa ni se toca.
 ```powershell
-cd C:\win-acme
+Copy-Item C:\win-acme C:\win-acme-briefing -Recurse
+cd C:\win-acme-briefing
+if (-not (Test-Path settings.json)) { Copy-Item settings_default.json settings.json }
+notepad settings.json   # en "Client": "ClientName": "win-acme-briefing" y "ConfigurationPath": "" (vacío)
+Select-String settings.json -Pattern 'ClientName|ConfigurationPath'   # comprobarlo antes de seguir
 .\wacs.exe --source iis --siteid <id> --host briefing.pickupec.duckdns.org --installation iis --accepttos --emailaddress <correo>
 .\wacs.exe --setuptaskscheduler
-Get-ScheduledTask | Where-Object TaskName -like "win-acme*"   # debe existir la tarea de renovación
-Get-ChildItem C:\ProgramData\win-acme -Recurse -Filter *.renewal.json
+Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State   # solo la de win-acme-briefing es nueva
+Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse -Filter *.renewal.json   # solo la de briefing
 ```
-win-acme crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el límite de subida ya
+Si en la primera línea de salida de `wacs.exe` no aparece `win-acme-briefing`, parar: está usando la configuración de
+REQ. win-acme crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el límite de subida ya
 vienen en el `web.config` (pasos 5.2 y 5.3).
 
 **Verificación**
