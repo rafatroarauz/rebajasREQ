@@ -1,0 +1,160 @@
+# Guía del servidor (etapas 3 a 6 de despliegue.md)
+
+Comandos para el responsable en `OPERACIONES-WEB`, en orden. SQL en SSMS como `sa`, PowerShell **como
+administrador**. Lo que pide pegar el resultado se pega en el chat para revisarlo. Nada de esto modifica objetos,
+código ni configuración de REQ.
+
+## Etapa 3 — Base de datos (en la ventana acordada con REQ)
+
+**3.1 Respaldo completo**
+```sql
+SELECT SERVERPROPERTY('Edition') edicion, SERVERPROPERTY('InstanceDefaultBackupPath') carpeta_respaldos;
+EXEC master.sys.xp_fixeddrives;   -- MB libres por disco; hacen falta unos 4 GB (los datos ocupan 3,3 GB)
+```
+Si la edición es Express, quitar `COMPRESSION`. `<carpeta>` es la de arriba u otra con espacio:
+```sql
+BACKUP DATABASE [Asignacion_Retiro_eq]
+  TO DISK = N'<carpeta>\Asignacion_Retiro_eq_20261020_full.bak'
+  WITH COPY_ONLY, CHECKSUM, COMPRESSION, STATS = 10;
+RESTORE VERIFYONLY FROM DISK = N'<carpeta>\Asignacion_Retiro_eq_20261020_full.bak' WITH CHECKSUM;
+```
+Copiar el `.bak` fuera del servidor.
+
+**3.2 Objetos reales**: ejecutar en orden `backend\sql\007_staging_real.sql`, `backend\sql\008_sp_real.sql` y
+`backend\sql\000_login_briefing_app.sql`. Antes de correr el `000`, cambiar en la copia local `CAMBIA_ESTA_CLAVE` por
+la clave actual. Esa copia no se commitea. Ya no debe imprimir ningún «Pendiente».
+
+**3.3 Prueba controlada**: ejecutar `backend\sql\pruebas\009_prueba_controlada.sql` **antes** del `006`. El script
+se verifica solo: pegar los mensajes y las tablas a) a d). Lo esperado:
+- a) 50 449 filas, 1 lote y `fila_min` = 2;
+- b) 0 y 0;
+- d) 0 y 0, o diferencias que se revisan con REQ.
+
+Si sale mal, la reversa está comentada al final del script.
+
+**3.4 Clave y permisos de prueba**
+```sql
+ALTER LOGIN [briefing_app] WITH PASSWORD = N'<clave nueva>';
+REVOKE SELECT, INSERT, DELETE ON dbo.Briefing_Prueba_Staging FROM [briefing_app];
+REVOKE EXECUTE ON dbo.sp_Briefing_Prueba FROM [briefing_app];
+```
+La clave nueva va solo en `backend\.env.production` (paso 4.3).
+
+## Etapa 4 — Servidor
+
+**4.1 Carpeta y repo**
+```powershell
+New-Item -ItemType Directory -Force C:\apps | Out-Null
+git clone https://github.com/rafatroarauz/briefingREQ.git C:\apps\briefingREQ
+```
+
+**4.2 Python para todos los usuarios, venv y build.** Descargar el instalador de Python 3.13 (64 bits) de
+python.org y luego:
+```powershell
+.\python-3.13.*-amd64.exe /quiet InstallAllUsers=1 PrependPath=1 TargetDir="C:\Program Files\Python313"
+cd C:\apps\briefingREQ\backend
+& "C:\Program Files\Python313\python.exe" -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+cd C:\apps\briefingREQ
+npm run install:all
+npm run build
+```
+
+**4.3 `.env.production`**
+```powershell
+Copy-Item backend\.env.production.example backend\.env.production
+& "C:\Program Files\Python313\python.exe" -c "import secrets; print(secrets.token_urlsafe(64))"   # -> JWT_SECRET
+notepad backend\.env.production
+```
+Completar estos valores:
+- `JWT_SECRET`: el que imprimió el comando de arriba;
+- `DB_PASSWORD`: la clave del paso 3.4;
+- `FRONTEND_ORIGIN=https://briefing.pickupec.duckdns.org`.
+
+Lo demás ya trae los objetos reales y `SP_TIMEOUT_SECONDS=300`. Si SQL Server no tiene un certificado válido,
+poner `DB_TRUST_SERVER_CERTIFICATE=yes` (la prueba ya conectaba así). No copiar el `.env` de pruebas.
+
+**4.4 Parar el uvicorn de prueba**: cerrar su ventana o
+```powershell
+Get-NetTCPConnection -LocalPort 8001 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+```
+
+**4.5 Servicio con NSSM**: descargar nssm 2.24 de https://nssm.cc y extraer `win64\nssm.exe` en `C:\nssm\`.
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\apps\briefingREQ\scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm C:\nssm\nssm.exe
+```
+Debe terminar con `/api/health -> 200 {"ok":true}`. Si no, revisar `C:\apps\briefingREQ\logs\briefing.log`.
+
+**4.6 Limpieza diaria de logs**
+```powershell
+schtasks /Create /TN "Briefing limpiar logs" /SC DAILY /ST 03:00 /RU SYSTEM /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\briefingREQ\scripts\limpiar_logs.ps1 -Dias 30"
+```
+
+## Etapa 5 — Dominio y HTTPS
+
+**5.1 Sitio de IIS y granja de ARR.** Se hace por `appcmd` para que IIS no ofrezca la regla global de la granja.
+```powershell
+$ac = "$env:windir\system32\inetsrv\appcmd.exe"
+New-Item -ItemType Directory -Force C:\inetpub\briefing | Out-Null
+Copy-Item C:\apps\briefingREQ\deploy\iis\web.config C:\inetpub\briefing\
+& $ac set config -section:webFarms /+"[name='briefing']" /commit:apphost
+& $ac set config -section:webFarms /+"[name='briefing'].[address='127.0.0.1']" /commit:apphost
+& $ac set config -section:webFarms /"[name='briefing'].[address='127.0.0.1'].applicationRequestRouting.httpPort:8001" /commit:apphost
+& $ac set config -section:webFarms /"[name='briefing'].applicationRequestRouting.protocol.timeout:00:05:00" /commit:apphost
+& $ac add apppool /name:briefing /managedRuntimeVersion:""
+& $ac add site /name:briefing /physicalPath:C:\inetpub\briefing /bindings:"http/*:80:briefing.pickupec.duckdns.org"
+& $ac set app "briefing/" /applicationPool:briefing
+& $ac list site briefing   # anotar el id del sitio para el paso 5.2
+```
+Probar `http://briefing.pickupec.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
+lo esperado hasta el 5.2.
+
+**5.2 Certificado con win-acme y renovación**
+```powershell
+cd C:\win-acme
+.\wacs.exe --source iis --siteid <id> --host briefing.pickupec.duckdns.org --installation iis --accepttos --emailaddress <correo>
+.\wacs.exe --setuptaskscheduler
+Get-ScheduledTask | Where-Object TaskName -like "win-acme*"   # debe existir la tarea de renovación
+Get-ChildItem C:\ProgramData\win-acme -Recurse -Filter *.renewal.json
+```
+win-acme crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el límite de subida ya
+vienen en el `web.config` (pasos 5.2 y 5.3).
+
+**Verificación**
+```powershell
+curl.exe -sI http://briefing.pickupec.duckdns.org/            # 301 hacia https
+curl.exe -s https://briefing.pickupec.duckdns.org/api/health  # {"ok":true}
+curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue respondiendo como antes
+```
+
+## Etapa 6 — Puesta en marcha
+1. **6.1** Ejecutar `backend\sql\pruebas\006_limpiar_prueba.sql`. Los objetos `Briefing_Prueba_*` se pueden dejar
+   (no estorban) o borrar más adelante.
+2. **6.2** Usuarios reales:
+   ```powershell
+   cd C:\apps\briefingREQ\backend
+   $env:ENV_FILE = ".env.production"
+   .venv\Scripts\python -m scripts.create_user <usuario>
+   ```
+   El usuario `prueba` se borra en SSMS (como `sa`) con `DELETE dbo.AppUsuarios WHERE Username = N'prueba';`.
+   Su historial queda en `AppCargas`.
+3. **6.3** Prueba de humo en `https://briefing.pickupec.duckdns.org`: login → vista previa → carga → historial OK.
+4. **6.4** Piloto con SMART LEGAL (que esa agencia no cargue por REQ mientras dure) y después
+   `backend\sql\consultas\revision_piloto.sql`. Pegar el resultado.
+5. **6.5** Monitoreo:
+   - `backend\sql\consultas\monitoreo_cargas.sql` a diario la primera semana;
+   - `logs\briefing.log` las primeras 24 h;
+   - tarea que avise si `/api/health` no da 200:
+   ```powershell
+   schtasks /Create /TN "Briefing health" /SC MINUTE /MO 5 /RU SYSTEM /F /TR "powershell -NoProfile -Command \"try { Invoke-WebRequest http://127.0.0.1:8001/api/health -UseBasicParsing -TimeoutSec 10 | Out-Null } catch { Write-EventLog -LogName Application -Source 'Briefing REQ' -EventId 1 -EntryType Error -Message 'Briefing no responde en /api/health' }\""
+   New-EventLog -LogName Application -Source "Briefing REQ"   # una sola vez, antes de la tarea
+   ```
+
+## Reversa
+- **App**: `C:\nssm\nssm.exe stop briefingREQ` deja Briefing sin efecto. El sitio de IIS se puede parar con
+  `appcmd stop site briefing`. Ninguno de los dos toca REQ.
+- **Piloto**: SMART LEGAL vuelve a cargar su último Excel por REQ. La carga de REQ reemplaza la agencia completa y
+  reaplica `Usp_Aplicar_Rebaja`, así que no hace falta SQL.
+- **Prueba controlada (`009`)**: reversa comentada al final del script, desde `Briefing_Prueba_Respaldo_*`.
+- **Último recurso**: restaurar el `.bak` del 3.1 **con otro nombre** (`RESTORE DATABASE [Asignacion_Retiro_eq_resp]
+  ... WITH MOVE ...`) y copiar desde ahí las tablas afectadas, con REQ. Nunca restaurar sobre la BD en uso.

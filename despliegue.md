@@ -1,160 +1,136 @@
 # Despliegue y mejoras pendientes de Briefing
 
-Resultado de la auditoría técnica, actualizado con la prueba en el servidor y las decisiones del 2026-10-16 (la agencia
-sale de la columna `AGENCIA` del Excel). Marca cada casilla al completarla. Contexto del ecosistema y estado de la prueba
-en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en [README.md](README.md).
+Plan único de lo que falta para salir a producción, en orden. Marca cada casilla al completarla. Contexto del ecosistema
+y estado de la prueba en [documentacion_proyectos.md](documentacion_proyectos.md); funcionamiento en
+[README.md](README.md); preguntas abiertas en [preguntas_req.md](preguntas_req.md).
 
-## Orden de trabajo (fases)
-Ruta crítica: 0 → 1 → 3 → 4 → 5. La fase 2 avanza en paralelo con la 3, y la parte de TI de la fase 1 en paralelo con la 4.
+## Forma de trabajo (desde el 2026-10-19)
+- El proyecto se termina **desde el repo local**. Claude ya no trabaja en el servidor `OPERACIONES-WEB`.
+- Lo que se hace en el servidor lo ejecuta el **responsable**, con los comandos y scripts que deja Claude en el repo.
+- Para revisar la BD, Claude entrega queries **de solo lectura**; el responsable las corre como `sa` en SSMS y pega el
+  resultado en el chat. Los scripts que escriben (DDL, `009`) los revisa REQ y los ejecuta un admin.
 
-| Fase | Qué | Estado (2026-10-19) |
-|---|---|---|
-| 0 | Datos del servidor en solo lectura (duración del SP, Destino, conteos) | ✅ Hecha |
-| 1 | Decisiones de REQ y TI ([preguntas_req.md](preguntas_req.md)) | 🔶 P0 aclarada; P2–P5 con datos de la BD (2026-10-19) que respaldan las propuestas; faltan las respuestas |
-| 2 | Código: archivo y usuario al SP, reintento solo de la carga que falló, timeouts con margen (~300 s), logs con fecha y rotación, script de NSSM | ✅ Hecha (2026-10-19); se ajusta si REQ responde distinto |
-| 3 | Objetos SQL reales (respaldo, staging y SP reales, ajuste del `000`, prueba controlada, rotar la clave) | 🔶 Scripts escritos (`007`, `008`, `000`, `pruebas/009`); sin ejecutar: falta respaldo y OK de REQ |
-| 4 | Servidor: `.env.production`, servicio NSSM, sitio de IIS, certificado con win-acme | 🔶 Script del servicio escrito; lo demás pendiente |
-| 5 | Puesta en marcha: limpieza, usuarios, prueba de humo, piloto con una agencia, monitoreo | Pendiente |
-| 6 | Después de salir (sección final) | Pendiente |
+Quién hace cada paso: **Claude** (repo local), **Responsable** (servidor, dominio, certificado y red), **REQ** (dueños
+de la app y la BD de Retiro de Equipos). Los comandos del servidor están en [guia_servidor.md](guia_servidor.md).
 
-### Avance al 2026-10-19 (estimado)
-Cada fase pesa según el esfuerzo y el riesgo hasta el resultado final (piloto en producción); la fase 6 no cuenta.
+## Avance al 2026-10-19 (estimado)
+Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; «Después de salir» no cuenta.
 
-| Fase | Peso | Hecho | Qué falta |
+| Etapa | Peso | Hecho | Qué falta |
 |---|---|---|---|
-| 1 Decisiones | 15 % | ~50 % | Respuestas de REQ (P0, OK al SP y la staging reales, P6) y de TI (P7–P10) |
-| 2 Código | 20 % | 100 % | Nada, salvo que REQ responda distinto (p. ej. limitar usuarios por agencia) |
-| 3 SQL real | 20 % | ~40 % | Respaldo de la BD, OK de REQ, correr `007`/`008`/`000`, prueba `009`, rotar la clave |
-| 4 Servidor | 25 % | ~15 % | Python para todos los usuarios, NSSM, `C:\apps\briefingREQ`, `.env.production`, sitio de IIS, certificado |
-| 5 Puesta en marcha | 20 % | 0 % | Limpieza, usuarios, prueba de humo, piloto con SMART LEGAL, monitoreo |
-| **Total** | | **~40 %** | **Falta ~60 %**, casi todo depende de REQ, TI y del responsable |
+| Código | 15 % | 100 % | Nada, salvo que REQ responda distinto (p. ej. limitar usuarios por agencia) |
+| 1 Preparar desde local | 5 % | 100 % | Nada |
+| 2 Decisiones | 15 % | ~90 % | Decididas (2026-10-19); falta pasarle a REQ el resumen y acordar la ventana del `009` y del piloto |
+| 3 Base de datos | 20 % | ~40 % | Scripts escritos; falta respaldo, OK de REQ, ejecutarlos, `009`, rotar la clave |
+| 4 Servidor | 20 % | ~15 % | Script de NSSM escrito; lo demás pendiente |
+| 5 Dominio y HTTPS | 10 % | 0 % | Sitio de IIS, certificado, redirección |
+| 6 Puesta en marcha | 15 % | 0 % | Limpieza, usuarios, prueba de humo, piloto, monitoreo |
+| **Total** | | **~45 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
 
-Ruta crítica: **respaldo completo de la BD → OK de REQ → `007`, `008` y otra vez `000` → `pruebas/009`**.
+Ruta crítica: **1.1 (resumen) → 2.1 (informar y acordar ventana) → etapa 3 → etapa 4 → etapa 6**. La etapa 5 avanza
+en paralelo con la 4.
 
-Notas de la sesión del 2026-10-19:
-- Se probó el `009` y se detuvo en la primera comprobación: no hay respaldo completo de menos de 24 h (el último es
-  del 2026-07-28). No escribió nada.
-- Respaldo sugerido (el admin, como `sa`): primero revisar la edición (`SERVERPROPERTY('Edition')`; Express no
-  comprime) y el espacio en disco. Después
-  `BACKUP DATABASE [Asignacion_Retiro_eq] TO DISK = N'<carpeta>\Asignacion_Retiro_eq_AAAAMMDD_full.bak' WITH COPY_ONLY, CHECKSUM, COMPRESSION, STATS = 10;`
-  y `RESTORE VERIFYONLY ... WITH CHECKSUM`. Copiar el `.bak` fuera del servidor. Este respaldo no reduce el log de
-  14,7 GB: eso lo resuelven los respaldos del log.
-- Los scripts están en `backend\sql\` (`007_staging_real.sql`, `008_sp_real.sql`, `000_login_briefing_app.sql`) y en
-  `backend\sql\pruebas\` (`009_prueba_controlada.sql`).
-- Lo siguiente que puede preparar Claude sin esperar a nadie: la guía del sitio de IIS y el certificado con win-acme,
-  y un resumen de `preguntas_req.md` para mandarle a REQ y TI.
+## Etapa 1 — Preparar desde local (Claude; no espera a nadie)
+- [x] **1.1** Resumen para REQ: [resumen_req.md](resumen_req.md) (qué se crea, qué se pide y avisos).
+- [x] **1.2** Guía del servidor con los comandos exactos de las etapas 3 a 6: [guia_servidor.md](guia_servidor.md),
+      más el `web.config` del sitio en `deploy/iis/` (rewrite a la granja, 80 → 443, HSTS, límite de subida).
+- [x] **1.3** `scripts/limpiar_logs.ps1` (borra los logs rotados de más de 30 días; se programa en el paso 4.6).
+- [x] **1.4** Queries de solo lectura en `backend/sql/consultas/`: `revision_piloto.sql` y `monitoreo_cargas.sql`.
+      El `009` ya trae su propia verificación (tablas a–d).
+- [x] **1.5** Reversa: sección «Reversa» de [guia_servidor.md](guia_servidor.md).
 
-## Ya hecho (prueba en `OPERACIONES-WEB`, 2026-10-16)
-- [x] App corriendo con `npm start` en `:8001` contra la BD `Asignacion_Retiro_eq`, sobre objetos `Briefing_Prueba_*`.
-- [x] Login SQL de mínimo privilegio `briefing_app` (`000_login_briefing_app.sql`), sin permisos sobre objetos de REQ.
-- [x] `001`, `002`, `004` y `005_prueba_remoto.sql` ejecutados; carga real de 50 449 filas en estado OK.
-- [x] Git del servidor por HTTPS con Git Credential Manager (el puerto 22 está bloqueado).
-- [x] Verificado en Destino el resultado de la carga grande (2026-10-19): 50 449 filas, tipos convertidos, SP de 714 ms.
-- [x] Relevamiento del servidor y de REQ (2026-10-19, solo lectura): carga de rebajas existente, `Usp_Aplicar_Rebaja`,
-      IIS/ARR, win-acme, firewall y respaldos. Propuestas en [preguntas_req.md](preguntas_req.md).
+## Etapa 2 — Decisiones
+Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [preguntas_req.md](preguntas_req.md),
+**siempre que no afecten a REQ**. Lo que tocaría REQ queda como aviso o en «Después de salir».
+- [x] P0 aclarada: REQ ya carga rebajas; mientras Briefing esté en pruebas, REQ no se toca y las dos cargas conviven.
+- [x] **2.2** Piloto con SMART LEGAL y una sola vía por agencia (mientras dure, SMART LEGAL no se carga por REQ).
+- [x] **2.3** SP real = `008_sp_real.sql` (objeto nuevo; llama a `Usp_Aplicar_Rebaja` sin cambiarlo).
+- [x] **2.4** Staging real = `007_staging_real.sql`.
+- [x] **2.5** El SP descarta `IDPERIODO`/`CANAL`/`Abono`; un `LoteId` por carga; datos tal cual, como REQ; la app no
+      avisa por varios `IDPERIODO`.
+- [x] **2.6** Quién carga: se deja como está (cualquier usuario de la app, creados por el responsable).
+- [x] **2.7** Dominio `briefing.pickupec.duckdns.org`; Let's Encrypt con win-acme solo para Briefing; sitio nuevo de
+      IIS con granja de ARR propia; acceso público con el límite de login.
+- [ ] **2.1** Pasarle a REQ [resumen_req.md](resumen_req.md) y acordar la ventana del `009` y del piloto, y que
+      SMART LEGAL no cargue por REQ mientras dure.
 
-## Decisiones de negocio pendientes (bloquean producción)
-Preguntas detalladas, con contexto y recomendación, en [preguntas_req.md](preguntas_req.md).
+## Etapa 3 — Base de datos (Responsable en el servidor, en la ventana acordada con REQ)
+- [ ] **3.1** Respaldo completo. Primero revisar la edición (`SERVERPROPERTY('Edition')`; Express no comprime) y el
+      espacio en disco. Después
+      `BACKUP DATABASE [Asignacion_Retiro_eq] TO DISK = N'<carpeta>\Asignacion_Retiro_eq_AAAAMMDD_full.bak' WITH COPY_ONLY, CHECKSUM, COMPRESSION, STATS = 10;`
+      y `RESTORE VERIFYONLY ... WITH CHECKSUM`. Copiar el `.bak` fuera del servidor. ⚠️ El último completo es del
+      2026-07-28 y el log (modelo FULL sin respaldos de log) ocupa 14,7 GB: este respaldo no lo reduce; avisar a
+      quien administre la BD.
+- [ ] **3.2** Ejecutar `007_staging_real.sql`, `008_sp_real.sql` y otra vez `000_login_briefing_app.sql` (ya trae los
+      GRANT de los objetos reales).
+- [ ] **3.3** Prueba controlada `pruebas/009_prueba_controlada.sql`, en una ventana acordada con REQ y **antes** de
+      vaciar la staging de prueba con el `006`. Lo que revisa:
+      - que haya un respaldo completo de menos de 24 h;
+      - que SMART LEGAL tenga las mismas filas en la staging de prueba que en el destino.
 
-- [x] Pregunta 0 aclarada (2026-10-19): REQ ya carga rebajas (borra la agencia, inserta y ejecuta `Usp_Aplicar_Rebaja`).
-      Mientras Briefing esté en pruebas, REQ no se toca y las dos cargas conviven.
-- [ ] Qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ. En producción gana la última carga de cada
-      agencia: **una sola vía por agencia**.
-- [ ] **SP real de producción**: aún no existe (`sp_Briefing_Prueba` es solo de prueba). Propuesta: copiar lo que hace
-      REQ (`DELETE` de la agencia + `INSERT` con un `LoteId` por ejecución + `EXEC Usp_Aplicar_Rebaja`). La app ya le
-      puede pasar el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO`). Acordar con REQ el contrato:
-      recibe `@Agencia`, procesa solo esa agencia, es **idempotente** (el reintento vuelve a ejecutarlo para las
-      agencias de la carga que falló) y usa `TRY/CATCH` con `THROW`. Medir su duración.
-- [ ] **Staging real**: nombre, columnas y tipos; columna de agencia (`STAGING_COLUMNA_AGENCIA`).
-- [ ] `IDPERIODO`, `CANAL` y `Abono`: propuesta, que el SP los descarte (son de la asignación). A confirmar.
-- [ ] `LoteId`: uno por carga, como REQ (propuesta). Lo genera el SP con un `NEWID()` por ejecución.
-- [ ] Datos sucios (`TIPO_MORA = #N/D`, `SALDO` vacío): REQ ya los acepta en todas sus agencias. Propuesta: el SP
-      los guarda tal cual, como REQ. Varios `IDPERIODO` en un archivo es lo normal (la asignación tiene 33), así que
-      la app no avisa.
-- [ ] **Quién carga qué**: hoy cualquier usuario puede escribir cualquier agencia y el historial es común. Decidir si
-      basta (usuarios solo de Cobranza) o si hace falta restringir agencias por usuario.
+      Después hace un respaldo propio, ejecuta el SP como `briefing_app`, mide la duración y verifica destino y
+      asignación sin diferencias, un solo `LoteId` y `FilaNumero` desde 2. El responsable pega el resultado en el chat
+      y Claude lo revisa.
+- [ ] **3.4** Rotar la contraseña de `briefing_app` y quitar los permisos de prueba (REVOKE comentados en el `000`).
 
-## Mejoras de código antes de producción
-- [x] Límite de intentos en el login (`429` tras N fallos por usuario+IP).
-- [x] Endpoint `/api/health` (`SELECT 1`), registrado antes de la ruta del SPA.
-- [x] Con `APP_ENV=production`, desactivar `/docs` y `/openapi.json`.
-- [x] `npm start` en `127.0.0.1` (detrás del proxy), no `0.0.0.0`.
-- [x] `backend/.env.production.example` (el `.gitignore` ya lo permite, pero no existe).
-- [x] Fijar versiones de `requirements.txt`.
-- [x] Separar los scripts de prueba (`003_prueba_local`, `005_prueba_remoto`, `006_limpiar_prueba`) en `sql/pruebas/`.
-- [x] Tests (`backend/tests/`, pytest, `repo` falso en memoria):
-  - `excel.analizar` / `excel.leer`: emparejamiento flexible, duplicados, NOT NULL faltante, columnas ignoradas, archivo
-    inválido, `MAX_FILAS`.
-  - Agencia desde el Excel: fila sin `AGENCIA` → 422; varias agencias → `cargar_staging` recibe solo esas y el SP se
-    ejecuta una vez por agencia.
-  - Fallo del SP en la 2.ª agencia → carga en `ERROR`; `reintentar-sp` reprocesa solo las agencias pendientes de esa carga (no
-    las de otras cargas que sigan en staging); sin nada pendiente → 409.
-  - Una carga a la vez (409), login bloqueado (429), POST sin `X-Requested-With` (403).
-- [x] El SP puede recibir el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO`, opcionales).
-- [x] *Reintentar* procesa solo las agencias de la carga que falló, con su archivo original (en memoria).
-- [x] Logs con fecha (app y uvicorn) y script del servicio `scripts/servicio_nssm.ps1` (rotación de logs con NSSM).
-- [x] Revisar `npm audit` del front: 7 altas, todas en el CLI de `shadcn` (no llegan al navegador); el arreglo rompe compatibilidad, no se aplicó.
-
-## Ruta de despliegue
-
-### A) Producción (servidor `OPERACIONES-WEB`, `C:\apps\briefingREQ`)
-- [ ] Respaldo de la BD y confirmación con REQ antes de crear objetos reales. ⚠️ El último completo es del 2026-07-28 y
-      el log (modelo FULL sin respaldos de log) ocupa 14,7 GB: avisar a quien administre la BD.
-- [ ] Staging y SP reales: borradores en `sql/007_staging_real.sql` (`dbo.Briefing_Staging_Rebaja`) y
-      `sql/008_sp_real.sql` (`dbo.sp_Briefing_Aplicar_Rebaja`). Los revisa REQ y los ejecuta un admin.
-- [x] `000_login_briefing_app.sql` ya incluye los GRANT de los objetos reales (EXECUTE del SP; SELECT/INSERT/DELETE de
-      la staging) y los REVOKE de los de prueba, comentados.
-- [ ] Prueba controlada del SP real: `sql/pruebas/009_prueba_controlada.sql`, en una ventana acordada con REQ y
-      **antes** de vaciar la staging de prueba con el `006`. Lo que revisa:
-      - que haya un respaldo completo de la BD de menos de 24 h;
-      - que la agencia (SMART LEGAL) tenga las mismas filas en la staging de prueba que en el destino.
-
-      Después hace un respaldo propio, ejecuta el SP como `briefing_app`, mide la duración y verifica:
-      - destino y asignación sin diferencias;
-      - un solo `LoteId`;
-      - `FilaNumero` desde 2.
-- [ ] Correr otra vez el `000` después del 007/008, **rotar la contraseña** de `briefing_app` y quitar los permisos de
-      prueba.
-- [ ] `backend/.env.production` en el servidor: `APP_ENV=production`, `COOKIE_SECURE=true`, `JWT_SECRET` nuevo
-      (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), `FRONTEND_ORIGIN` real, nombres reales de staging/SP.
-      Nunca copiar el `.env` de pruebas ni subirlo a git.
-- [ ] Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `Briefing_Prueba_*`.
-- [ ] `git pull`; `pip install -r requirements.txt`; `npm run install:all`; `npm run build`.
-- [ ] Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (hoy no está expuesto, porque el firewall no abre
-      el 8001).
-- [ ] Crear `C:\apps\briefingREQ` (hoy no existe: la prueba corre desde `C:\briefREQ\briefingREQ-main`).
-- [ ] Instalar Python 3.13 **para todos los usuarios** (hoy está en el perfil de `OPCWEB`, que la cuenta del servicio
-      no puede leer) y recrear `backend\.venv` con ese Python.
-- [ ] Instalar NSSM (no está instalado) y correr, como administrador,
+## Etapa 4 — Servidor (Responsable, con la guía del paso 1.2)
+- [ ] **4.1** Crear `C:\apps\briefingREQ` (hoy la prueba corre desde `C:\briefREQ\briefingREQ-main`) y clonar el repo
+      por HTTPS.
+- [ ] **4.2** Instalar Python 3.13 **para todos los usuarios** (hoy está en el perfil de `OPCWEB`, que la cuenta del
+      servicio no puede leer); crear `backend\.venv`, `pip install -r requirements.txt`, `npm run install:all` y
+      `npm run build`.
+- [ ] **4.3** `backend\.env.production` desde `backend\.env.production.example`: `APP_ENV=production`,
+      `COOKIE_SECURE=true`, `JWT_SECRET` nuevo (`python -c "import secrets; print(secrets.token_urlsafe(64))"`),
+      `FRONTEND_ORIGIN` final, staging y SP reales, `SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO` y `SP_TIMEOUT_SECONDS` con
+      margen (~300 s). Nunca copiar el `.env` de pruebas ni subirlo a git.
+- [ ] **4.4** Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (el firewall no abre el 8001).
+- [ ] **4.5** Instalar NSSM (no está instalado) y correr, como administrador,
       `scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm <ruta>\nssm.exe`. El script:
       - comprueba los requisitos;
       - crea el servicio `briefingREQ` con `uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1` y
         `ENV_FILE=.env.production`, con la cuenta `LocalService`, que solo puede leer la app y escribir en `logs`;
       - lo configura con reinicio automático, arranque diferido y log en `logs\briefing.log`, rotado a los 10 MB;
       - al final prueba `/api/health`.
-- [ ] Tarea programada que borre los logs rotados viejos (NSSM no los borra).
-- [ ] Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su reintento.
-- [ ] Crear los usuarios de la app: `python -m scripts.create_user <usuario>`. Borrar el usuario `prueba`.
+- [ ] **4.6** Programar la limpieza de logs del paso 1.3.
 
-### B) Dominio web
-- [ ] Nombre: propuesta `briefing.pickupec.duckdns.org`; ya resuelve a la IP del servidor, sin tocar DNS (a confirmar).
-- [ ] Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI) y regla de rewrite
-      hacia `127.0.0.1:8001`. URL Rewrite y ARR ya están instalados y el proxy ya está activo. No se toca el
-      `Default Web Site` de REQ.
-- [ ] Certificado de Let's Encrypt con win-acme (`C:\win-acme`, validación HTTP-01 por el 80), **dejando la renovación
-      programada**. Redirigir 80 → 443 y activar HSTS.
-- [ ] Avisar a quien administre REQ que su certificado (`pickupec.duckdns.org`) vence el 2027-01-12 sin renovación
-      programada.
-- [ ] Ajustar `FRONTEND_ORIGIN` al dominio final y mantener `COOKIE_SECURE=true`.
-- [ ] Subir los límites del proxy: tamaño (`MAX_UPLOAD_MB`; el Excel real pesa ~4 MB) y espera (duración del SP × agencias).
-- [ ] Restringir el acceso por IP o VPN si solo Cobranza/agencias deben entrar.
+## Etapa 5 — Dominio y HTTPS (Responsable)
+- [ ] **5.1** Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI). Granja de
+      ARR propia (`briefing`, servidor `127.0.0.1:8001`, timeout 300 s) y regla de rewrite **del sitio** hacia esa
+      granja, enviando `X-Forwarded-For`. Al crear la granja, **rechazar** la regla global que ofrece IIS. URL Rewrite y
+      ARR ya están instalados y el proxy activo. No se toca el `Default Web Site` de REQ ni los ajustes globales de ARR.
+- [ ] **5.2** Certificado de Let's Encrypt con win-acme (`C:\win-acme`, validación HTTP-01 por el 80), **dejando la
+      renovación programada**. Redirigir 80 → 443 y activar HSTS.
+- [ ] **5.3** Límite de subida en el `web.config` del sitio (30 MB en IIS; la app corta a 25 con `MAX_UPLOAD_MB`; el
+      Excel real pesa ~4 MB). Ya viene en `deploy/iis/web.config`. El timeout lo da la granja (5.1); si no se usa granja, `SP_TIMEOUT_SECONDS` menor a 120 s en
+      `.env.production`.
+- [ ] **5.4** (Opcional) Restringir por IP en el sitio de Briefing si más adelante hace falta (P10: hoy es público).
+- [ ] **5.5** Avisar a quien administre REQ que su certificado (`pickupec.duckdns.org`) vence el 2027-01-12 sin
+      renovación programada.
 
-### C) Puesta en marcha
-- [ ] Piloto con una sola agencia en una ventana acordada, que deje de cargarse por REQ mientras dure; revisar el
-      resultado en `Tbl_Rebaja_Retiro_Equipos` y en `Tbl_Asignacion_Retiro_Equipo`.
-- [ ] Monitoreo: tarea programada contra `/api/health`; alerta si `AppCargas` tiene `ERROR` o cargas `EN_PROCESO`
-      demasiado tiempo; revisar logs las primeras 24 h; respaldo de las tablas `App*`.
-- [ ] Plan de reversa: parar el servicio y reglas claras para restaurar staging/destino.
+## Etapa 6 — Puesta en marcha
+- [ ] **6.1** Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `Briefing_Prueba_*`.
+- [ ] **6.2** Crear los usuarios reales (`python -m scripts.create_user <usuario>`) y borrar el usuario `prueba`.
+- [ ] **6.3** Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su
+      reintento.
+- [ ] **6.4** Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.
+      Revisar destino y asignación con las queries del paso 1.4.
+- [ ] **6.5** Monitoreo: tarea programada contra `/api/health`, queries de `AppCargas`, logs las primeras 24 h y
+      respaldo de las tablas `App*`.
+
+## Ya hecho
+- [x] Código terminado (2026-10-19): agencia desde el Excel, límite de login, `/api/health`, sin `/docs` en producción,
+      `npm start` en `127.0.0.1`, `.env.production.example`, versiones fijadas, scripts de prueba en `sql/pruebas/`,
+      tests, archivo y usuario al SP, reintento solo de la carga que falló, timeouts con margen, logs con fecha y
+      script de NSSM. `npm audit`: 7 altas en el CLI de `shadcn` (no llegan al navegador); el arreglo rompe
+      compatibilidad, no se aplicó.
+- [x] Prueba en `OPERACIONES-WEB` (2026-10-16): app en `:8001` contra `Asignacion_Retiro_eq`, sobre objetos
+      `Briefing_Prueba_*`, con el login `briefing_app`; `001`, `002`, `004` y `005` ejecutados; carga real de 50 449
+      filas en estado OK. Git del servidor por HTTPS (el puerto 22 está bloqueado).
+- [x] Destino de la carga grande verificado (2026-10-19): 50 449 filas, tipos convertidos, SP de 714 ms.
+- [x] Relevamiento del servidor y de REQ (2026-10-19, solo lectura): carga de rebajas existente, `Usp_Aplicar_Rebaja`,
+      IIS/ARR, win-acme, firewall y respaldos. Detalle en [preguntas_req.md](preguntas_req.md).
+- [x] Scripts SQL reales escritos, sin ejecutar: `007`, `008`, `000` actualizado y `pruebas/009`. El `009` se intentó y
+      se detuvo en la primera comprobación por falta de respaldo; no escribió nada.
 
 ## Después de salir
 - [ ] Bloqueo de «una carga a la vez» en la BD (`sp_getapplock`) en vez de `threading.Lock`.

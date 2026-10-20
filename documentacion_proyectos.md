@@ -119,7 +119,7 @@ Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6,
 | `pruebas/003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
 | `pruebas/005_prueba_remoto.sql` | `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
 | `pruebas/006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
-| `pruebas/009_prueba_controlada.sql` | Prueba del SP real (fase 3.4): reaplica a SMART LEGAL las filas de `Book1.xlsx` (las mismas que cargó REQ el 17/10) y compara el destino y la asignación con un respaldo propio (`Briefing_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
+| `pruebas/009_prueba_controlada.sql` | Prueba del SP real (paso 3.3 de `despliegue.md`): reaplica a SMART LEGAL las filas de `Book1.xlsx` (las mismas que cargó REQ el 17/10) y compara el destino y la asignación con un respaldo propio (`Briefing_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
 | `007_staging_real.sql` | **Borrador, sin ejecutar.** `dbo.Briefing_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
 | `008_sp_real.sql` | **Borrador, sin ejecutar.** `dbo.sp_Briefing_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
 
@@ -172,10 +172,10 @@ para los campos bit/fecha/float y el SP hace la conversión.
 - **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
 - El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`. El 8001 no está abierto en el firewall; al cerrar la
   prueba se vuelve a `npm start` (`127.0.0.1`).
-- **Cómo se consulta el servidor**: la cuenta de Windows `OPERACIONES-WEB\OPCWEB` no tiene login en SQL. Con
-  `briefing_app` (`sqlcmd`, clave del `.env`) solo se leen `AppCargas`, `AppUsuarios` y la staging de prueba. Lo demás
-  lo corre el responsable como `sa` en SSMS y deja el resultado en un `.txt` en `C:\briefREQ` (fuera del repo). Solo
-  consultas de lectura.
+- **Cómo se consulta el servidor** (desde el 2026-10-19): el proyecto se termina desde el repo local y Claude no
+  trabaja en el servidor. Claude entrega queries de solo lectura; el responsable las corre como `sa` en SSMS y pega el
+  resultado en el chat. La cuenta de Windows `OPERACIONES-WEB\OPCWEB` no tiene login en SQL, y `briefing_app` solo lee
+  `AppCargas`, `AppUsuarios` y la staging de prueba.
 
 **Decisiones tomadas** (2026-10-16, pedidas por el responsable):
 - La agencia sale de la columna `AGENCIA` del Excel, no del usuario; un archivo puede traer varias; cualquier usuario
@@ -183,29 +183,24 @@ para los campos bit/fecha/float y el SP hace la conversión.
 - Se carga todo tal cual viene el Excel, incluidas `IDPERIODO`, `CANAL` y `Abono`.
 - (2026-10-19) No se modifica REQ mientras Briefing esté en pruebas: su carga de rebajas y Briefing conviven.
 
-**Avance y siguiente paso** (2026-10-19): ~40 % del plan hecho. El código está terminado y los scripts SQL reales están
-escritos, pero sin ejecutar. El siguiente paso es un respaldo completo de la BD y el OK de REQ. Detalle en
-«Avance» de `despliegue.md`.
+- (2026-10-19) El proyecto se termina desde el repo local; las consultas a la BD del servidor las corre el responsable.
+- (2026-10-19) Preguntas de `preguntas_req.md`: se adoptan las recomendaciones, **siempre que no afecten a REQ** (no se
+  modifica su código, sus objetos, su configuración de IIS/ARR ni el mantenimiento de su BD):
+  - piloto con SMART LEGAL y una sola vía por agencia;
+  - SP real `008` y staging real `007` (objetos nuevos; `Usp_Aplicar_Rebaja` se llama sin cambios);
+  - el SP descarta `IDPERIODO`/`CANAL`/`Abono`, usa un `LoteId` por carga y guarda los datos tal cual, como REQ;
+  - cualquier usuario de la app carga cualquier agencia (sin cambios de código);
+  - `briefing.pickupec.duckdns.org`, Let's Encrypt con win-acme solo para Briefing, sitio nuevo de IIS con granja de
+    ARR propia (el timeout global de ARR no se toca) y acceso público con el límite de login.
 
-**Pendiente / a decidir**
-- `IDPERIODO`, `CANAL` y `Abono` no existen en `Tbl_Rebaja_Retiro_Equipos`: confirmar si se agregan al destino real o
-  si el SP real los descarta. El SP real de producción aún no está definido (`sp_Briefing_Prueba` es solo de prueba).
-- `LoteId` se genera por fila (default `NEWID()`) en la prueba; las cargas de REQ usan **uno por carga**, así que el SP
-  real debe hacer lo mismo (un `NEWID()` por ejecución, sin cambios en la app).
-- Qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ (pregunta 0 de `preguntas_req.md`).
-- `TIPO_MORA` trae `#N/D` (1 406 filas) y `SALDO` va vacío en 11 406: REQ ya acepta ambos en todas sus agencias, y la
-  propuesta es que el SP los guarde tal cual. El archivo mezcla 33 periodos (`IDPERIODO`), igual que la asignación,
-  así que es lo normal y la app no lo valida.
-- Timeouts con margen (~300 s) en `SP_TIMEOUT_SECONDS` y en el proxy: la versión anterior de `Usp_Aplicar_Rebaja`
-  (hasta el 2026-10-09) tardaba ~117 s; la actual, ~2 s. Datos de la carga de REQ en `preguntas_req.md`.
-- Convertir en **servicio** con `scripts/servicio_nssm.ps1` (ya escrito; NSSM, un solo worker, `127.0.0.1:8001`,
-  cuenta `LocalService`). Antes hay que instalar NSSM y Python para todos los usuarios (hoy está en el perfil de
-  `OPCWEB`), y crear `C:\apps\briefingREQ`, que aún no existe: la prueba corre desde `C:\briefREQ\briefingREQ-main`.
-  Falta además HTTPS con `APP_ENV=production` y `COOKIE_SECURE=true`.
-- Seguridad: ahora cualquier usuario puede escribir datos de cualquier agencia; evaluar si hace falta restringirlo.
-- Pasar de `briefing_app` de prueba a permisos sobre el SP/staging reales (solo EXECUTE y SELECT/INSERT/DELETE, nada más)
-  y rotar la contraseña del login al cerrar la prueba.
-- `npm audit` reporta vulnerabilidades en dependencias del front sin revisar.
+  Las mejoras a `Usp_Aplicar_Rebaja`, agregar columnas al destino y renovar el certificado de REQ quedan fuera.
+
+**Avance y pendientes** (2026-10-19): ~45 % del plan hecho. El código está terminado y los scripts SQL reales están
+escritos, pero sin ejecutar. Lo que falta, en orden y con quién lo hace, está en el plan de
+[despliegue.md](despliegue.md) (etapas 1 a 6); las decisiones, en [preguntas_req.md](preguntas_req.md).
+La etapa 1 (desde local) está hecha: [resumen_req.md](resumen_req.md) para REQ y [guia_servidor.md](guia_servidor.md)
+con los comandos del servidor. Lo siguiente: pasarle el resumen a REQ, acordar la ventana y hacer el respaldo completo de la BD
+(paso 3.1 de la guía).
 
 **Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba
 (`*.xlsx`) y `.claude/` (reporte regenerado por la herramienta de Claude Code).

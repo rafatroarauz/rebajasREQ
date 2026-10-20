@@ -1,9 +1,13 @@
 # Preguntas abiertas para salir a producción (Briefing)
 
-Decisiones que bloquean el paso a producción (sección «Decisiones de negocio pendientes» de [despliegue.md](despliegue.md)).
+Decisiones que bloquean el paso a producción (etapa 2 del plan de [despliegue.md](despliegue.md)).
 Cada pregunta trae su contexto, una recomendación y, cuando se pudo, una **propuesta** sacada de lo que se vio en el
-servidor (2026-10-19). Las propuestas **no son decisiones**: las confirma REQ o TI.
-Cuando llegue una respuesta, se anota en **Respuesta** y se pasa a `documentacion_proyectos.md` / `despliegue.md`.
+servidor (2026-10-19).
+
+**Respondidas el 2026-10-19 por el responsable**: en todas se adopta la recomendación, **siempre que no afecte a REQ**
+(no se modifica su código, sus objetos, su configuración de IIS/ARR ni el mantenimiento de su BD). Lo que tocaría REQ
+queda como aviso o en «Después de salir» de `despliegue.md`. A REQ se le pasa `resumen_req.md` (paso 2.1). Las respuestas
+están en **Respuesta** y resumidas en `documentacion_proyectos.md` / `despliegue.md`.
 Los datos medidos están en las secciones finales.
 
 ## 0. REQ ya carga rebajas: Briefing convive con esa carga
@@ -43,7 +47,9 @@ EDATEL y RESUELVA no se volvieron a cargar, y la mitad de sus filas no cruza con
 agencia deja de cargarse por REQ.
 
 **Pendiente:** ¿qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ?
-**Respuesta:**
+**Respuesta (2026-10-19):** piloto con SMART LEGAL y **una sola vía por agencia**: mientras dure el piloto, SMART
+LEGAL no se carga por REQ (acuerdo operativo, sin tocar REQ). Las demás agencias pasan después del piloto. Retirar la
+pantalla de carga de REQ queda fuera (afecta a REQ).
 
 ## Para REQ y el negocio
 
@@ -120,7 +126,10 @@ Observaciones para cuando se pueda cambiar REQ:
 - `Tbl_Asignacion_Retiro_Equipo` no tiene índice por `NUMERO_SERIE`.
 - No usa `PAGO` ni `FECHA_PAGO`, ni transacción ni `TRY/CATCH`.
 
-**Respuesta:**
+**Respuesta (2026-10-19):** se adopta la propuesta: el SP real es `008_sp_real.sql` (`dbo.sp_Briefing_Aplicar_Rebaja`),
+un objeto **nuevo** que copia el flujo de REQ y llama a `Usp_Aplicar_Rebaja` sin cambiarlo. Lo ejecuta un admin con
+respaldo previo (paso 3.2). Las mejoras a `Usp_Aplicar_Rebaja` y el índice en `Tbl_Asignacion_Retiro_Equipo` quedan
+fuera (afectan a REQ).
 
 ### 2. Staging real
 ¿Cuál es el nombre de la tabla, qué columnas y tipos tiene, y cómo se llama la columna de agencia? Briefing empareja las
@@ -146,7 +155,8 @@ cargar la staging (error claro en la app) y no dentro del SP:
 
 La collation es `Modern_Spanish_CI_AS` y la columna de agencia es `AGENCIA`. Las columnas bit, fecha y número también
 van en NVARCHAR y las convierte el SP.
-**Respuesta:**
+**Respuesta (2026-10-19):** se adopta: la staging real es `007_staging_real.sql` (`dbo.Briefing_Staging_Rebaja`),
+copia de `Briefing_Prueba_Staging`. Objeto nuevo, no toca tablas de REQ.
 
 ### 3. `IDPERIODO`, `CANAL` y `Abono`
 Vienen en el Excel, pero no existen en `Tbl_Rebaja_Retiro_Equipos`. ¿Se agregan al destino o el SP los descarta?
@@ -167,7 +177,8 @@ el Excel es un extracto de ella. Rebajas que cruzan con la asignación por `CONT
 | EDATEL | 31 489 | 70 000 | 45,0 |
 
 En las agencias que cargan por REQ, descartarlas no pierde nada.
-**Respuesta:**
+**Respuesta (2026-10-19):** el SP los descarta; quedan solo en la staging. Agregarlos a `Tbl_Rebaja_Retiro_Equipos`
+queda fuera (afecta a REQ).
 
 ### 4. `LoteId`
 ¿El negocio espera un identificador por carga, para poder rastrear o revertir una carga completa?
@@ -177,7 +188,7 @@ iniciales de RESUELVA (2026-08-20, sin archivo ni usuario) tienen uno por fila. 
 ejecución, sin cambios en la app. El SP de prueba genera uno por fila; el real no debe hacerlo.
 Confirmado el 2026-10-19: las 4 agencias que cargan por REQ tienen un solo `LoteId` cada una. Solo EDATEL (70 000) y
 RESUELVA (32 160) tienen uno por fila, de la carga inicial del 20/08.
-**Respuesta:**
+**Respuesta (2026-10-19):** uno por carga, como REQ: el SP genera un `NEWID()` por ejecución (ya está así en el `008`).
 
 ### 5. Datos sucios y periodos mezclados
 En el Excel real hay:
@@ -210,28 +221,31 @@ Los periodos mezclados son lo normal: la asignación misma tiene 33 (ver P3).
 - que la app **no** avise por varios `IDPERIODO`.
 
 Limpiar `#N/D` y no pisar el saldo con vacíos queda como mejora de `Usp_Aplicar_Rebaja` (ver P1).
-**Respuesta:**
+**Respuesta (2026-10-19):** el SP guarda los datos tal cual, igual que REQ, y la app no avisa por varios `IDPERIODO`.
+Limpiar `#N/D` o no pisar el saldo en `Usp_Aplicar_Rebaja` queda fuera (afecta a REQ).
 
 ### 6. Quién carga qué agencia
 Desde el 16/10, la agencia sale de la columna `AGENCIA` del Excel: cualquier usuario puede cargar cualquier agencia y el
 historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o cada agencia con su propio usuario?
 En la carga de REQ cargan tanto las agencias (`CargadoPorUsuario` = nombre de la agencia) como Cobranza.
 Hoy (2026-10-19): SMART LEGAL e INVERCOBROSA cargan con su propio usuario; SICOSA y COMSATESA las carga un usuario
-personal. REQ tiene sus propias tablas de usuarios, y en `APP.Usuario` cada usuario tiene `Rol` y `Agencia`: REQ
-asocia cada usuario a una agencia. `dbo.Usuarios` y `CatalogoGestoresAgencia` parecen de los gestores de las agencias.
+personal. El esquema `APP` (`APP.Usuario`, con `Rol` y `Agencia`) no es de REQ, sino de la app de gestiones del
+compañero (ver `gestionesREQ.md`); esa app sí asocia cada usuario a una agencia. `dbo.Usuarios` y `CatalogoGestoresAgencia` parecen de los gestores de las agencias.
 
 **Recomendación:** si solo carga Cobranza, dejarlo así. Si entran las agencias, limitar cada usuario a sus agencias,
 igual que REQ (se puede reutilizar `AppUsuarios.Agencia`). Mientras convivan (P0), definir qué agencias se cargan por cada vía.
-**Respuesta:**
+**Respuesta (2026-10-19):** se deja como está, sin cambios de código: cualquier usuario de la app carga cualquier
+agencia. Los usuarios los crea el responsable. Si más adelante se da usuario a las agencias, antes se limita cada
+usuario a sus agencias.
 
-## Para TI
+## Infraestructura (decide el responsable)
 
 ### 7. Dominio
 ¿Qué nombre usamos y quién crea el registro DNS hacia `OPERACIONES-WEB`?
 
 **Propuesta:** `briefing.pickupec.duckdns.org`. REQ ya se publica en `pickupec.duckdns.org` y DuckDNS resuelve cualquier
 subdominio: el nombre **ya apunta** a la IP pública del servidor, sin tocar DNS.
-**Respuesta:**
+**Respuesta (2026-10-19):** `briefing.pickupec.duckdns.org`.
 
 ### 8. Certificado TLS
 ¿Viene de la PKI interna o de un certificado de la empresa? ¿Quién lo renueva?
@@ -241,7 +255,8 @@ subdominio: el nombre **ya apunta** a la IP pública del servidor, sin tocar DNS
 Al pedirlo hay que dejar guardada la renovación y su tarea programada.
 ⚠️ El certificado de REQ (`pickupec.duckdns.org`, vence el **2027-01-12**) **no tiene renovación programada**: no hay
 `*.renewal.json` ni tarea de win-acme. Avisar a quien administre REQ.
-**Respuesta:**
+**Respuesta (2026-10-19):** Let's Encrypt con win-acme **solo para el host de Briefing**, con la renovación y su tarea
+programada. El certificado de REQ no se toca: solo se avisa de su vencimiento.
 
 ### 9. Proxy inverso en `OPERACIONES-WEB`
 Necesita:
@@ -254,7 +269,13 @@ Necesita:
 Briefing va en un **sitio nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI) y una
 regla de rewrite hacia `127.0.0.1:8001`. El `Default Web Site` de REQ (`*:80`, `*:443`, `pickupec.duckdns.org:443`)
 no se toca.
-**Respuesta:**
+**Respuesta (2026-10-19):** sitio nuevo de IIS, como en la propuesta. Sin tocar nada de REQ:
+- El límite de 25 MB va en el `web.config` **del sitio de Briefing**.
+- El timeout de ARR por defecto (120 s) es un ajuste de **todo el servidor**: cambiarlo afectaría a REQ, así que no se
+  toca. Briefing usa una **granja de ARR propia** (`briefing`, servidor `127.0.0.1:8001`) con su propio timeout de
+  300 s, y la regla del sitio apunta a esa granja. Al crear la granja, IIS ofrece crear una regla de rewrite global:
+  **se rechaza** (afectaría a REQ).
+- Plan B si no se usa granja: `SP_TIMEOUT_SECONDS` menor a 120 s en `.env.production` (el ejemplo trae 300).
 
 ### 10. Acceso
 ¿La app queda abierta en toda la red interna o se limita por IP o VPN? ¿Desde dónde entran los usuarios?
@@ -263,7 +284,8 @@ Contexto: REQ está publicado en Internet. Con la propuesta de P7–P9, Briefing
 abre 80 y 443; el 1433 (SQL) y el 8001 no tienen regla de entrada.
 **Recomendación:** si las agencias entran desde fuera, dejarlo público con el límite de login. Si solo entra Cobranza,
 restringir por IP en el sitio de IIS.
-**Respuesta:**
+**Respuesta (2026-10-19):** público, como REQ, con el límite de intentos del login (el piloto es con una agencia,
+que entra desde fuera). Se restringe por IP en el sitio de Briefing si más adelante hace falta.
 
 ## Datos de la prueba de Briefing (2026-10-19, solo lectura)
 Carga `AppCargas.Id = 1` (`Book1.xlsx`, una agencia). `AppCargas` y staging se leyeron con `briefing_app`; Destino lo

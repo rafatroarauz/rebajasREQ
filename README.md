@@ -48,6 +48,7 @@ cp backend/.env.example backend/.env      # BD, STAGING_TABLA, SP_RETIRO, JWT_SE
 #   007_staging_real.sql: dbo.Briefing_Staging_Rebaja (copia de la staging de prueba).
 #   008_sp_real.sql: dbo.sp_Briefing_Aplicar_Rebaja (DELETE de la agencia + INSERT en Tbl_Rebaja_Retiro_Equipos con un
 #     LoteId por carga, archivo y usuario + EXEC Usp_Aplicar_Rebaja, todo en una transacción).
+# Consultas de solo lectura para el servidor: backend/sql/consultas/ (revisión del piloto y monitoreo de AppCargas).
 # 000_login_briefing_app.sql crea el login de mínimo privilegio; se ejecuta antes y después de crear los objetos.
 # Los scripts los ejecuta un admin; la app corre con el login de la 000.
 cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt
@@ -61,7 +62,9 @@ HTTPS), con `ENV_FILE=.env.production` creado desde `backend/.env.production.exa
 modo no se publican `/docs` ni `/openapi.json`, y la app no arranca si `COOKIE_SECURE=false` o si `JWT_SECRET` es débil.
 En el servidor corre como servicio de Windows: `scripts/servicio_nssm.ps1` lo instala con NSSM, con un solo worker en
 `127.0.0.1:8001` y la cuenta `LocalService`. El log, con fecha en cada línea, va a `logs/briefing.log` y NSSM lo rota a
-los 10 MB. Requisitos en la cabecera del script; el venv tiene que usar un Python instalado para todos los usuarios.
+los 10 MB; `scripts/limpiar_logs.ps1` borra los rotados viejos. Requisitos en la cabecera del script; el venv tiene
+que usar un Python instalado para todos los usuarios. IIS: sitio propio con `deploy/iis/web.config` (granja de ARR
+`briefing`, 80 → 443, HSTS). Comandos paso a paso en [guia_servidor.md](guia_servidor.md).
 
 - **Monitoreo**: `GET /api/health` es público y no devuelve datos. Responde 200 `{"ok": true}` si llega a la BD y 503 si no.
 - **Login**: después de `LOGIN_MAX_INTENTOS` fallos (5) por usuario + IP en `LOGIN_BLOQUEO_MIN` minutos (15) responde
