@@ -4,6 +4,34 @@ Comandos para el responsable en `OPERACIONES-WEB`, en orden. SQL en SSMS como `s
 administrador**. Lo que pide pegar el resultado se pega en el chat para revisarlo. Nada de esto modifica objetos,
 código ni configuración de REQ.
 
+## Montar el hosting ya, en modo prueba (no espera a REQ)
+El hosting (servicio + IIS + HTTPS) no depende de la etapa 3. Se monta ahora apuntando a los objetos
+`Briefing_Prueba_*`, que ya existen y no tocan REQ:
+1. Hacer los pasos **4.1 a 4.6**. En el 4.3 cambiar estas líneas por los valores de prueba:
+   ```
+   STAGING_TABLA=dbo.Briefing_Prueba_Staging
+   SP_RETIRO=dbo.sp_Briefing_Prueba
+   SP_RETIRO_PARAM_ARCHIVO=
+   SP_RETIRO_PARAM_USUARIO=
+   ```
+   `DB_PASSWORD` es la clave actual de `briefing_app` (la del `backend\.env` de la prueba en
+   `C:\briefREQ\briefingREQ-main`). Copiar también su `DB_TRUST_SERVER_CERTIFICATE`.
+2. Hacer los pasos **5.1 y 5.2**, y probar como en «Verificación» del 5.2.
+3. Entrar a `https://briefing.pickupec.duckdns.org` con el usuario `prueba` y cargar `Book1.xlsx`. El historial debe
+   mostrar OK.
+
+No hacer el **3.4** todavía: quita los permisos de prueba que la app usa en este modo.
+
+**Pasar a los objetos reales** (después de los pasos 3.1 a 3.3, con el OK de REQ): en `backend\.env.production`
+volver esas cuatro líneas a los valores de `backend\.env.production.example`:
+- `STAGING_TABLA=dbo.Briefing_Staging_Rebaja`;
+- `SP_RETIRO=dbo.sp_Briefing_Aplicar_Rebaja`;
+- `SP_RETIRO_PARAM_ARCHIVO=@Archivo`;
+- `SP_RETIRO_PARAM_USUARIO=@Usuario`.
+
+Después hacer el 3.4, poner la clave nueva en `DB_PASSWORD` y reiniciar con
+`C:\nssm\nssm.exe restart briefingREQ`.
+
 ## Etapa 3 — Base de datos (en la ventana acordada con REQ)
 
 **3.1 Respaldo completo**

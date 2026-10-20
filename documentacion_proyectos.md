@@ -169,6 +169,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
   - certificado de Let's Encrypt emitido con win-acme, **sin renovación programada** (vence el 2027-01-12);
   - el firewall solo abre 80 y 443.
   Propuesta para Briefing: `briefing.pickupec.duckdns.org` (ya resuelve) en un sitio propio de IIS.
+  Hosting (2026-10-19): en este mismo servidor, montado ya en modo prueba (contra `Briefing_Prueba_*`); no en
+  Vercel, que no llegaría a la BD (1433 cerrado) ni conserva el estado en memoria de la app.
 - **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
 - El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`. El 8001 no está abierto en el firewall; al cerrar la
   prueba se vuelve a `npm start` (`127.0.0.1`).

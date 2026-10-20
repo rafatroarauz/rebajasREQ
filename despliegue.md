@@ -27,8 +27,10 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
 | 6 Puesta en marcha | 15 % | 0 % | Limpieza, usuarios, prueba de humo, piloto, monitoreo |
 | **Total** | | **~45 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
 
-Ruta crítica: **1.1 (resumen) → 2.1 (informar y acordar ventana) → etapa 3 → etapa 4 → etapa 6**. La etapa 5 avanza
-en paralelo con la 4.
+Ruta crítica: **2.1 (resumen a REQ y ventana) → etapa 3 → 6.0 → etapa 6**. Las etapas 4 y 5 (hosting) **no esperan
+a la 3**: se montan ya en modo prueba, contra los objetos `Briefing_Prueba_*` (sección «Montar el hosting ya» de
+[guia_servidor.md](guia_servidor.md)). No se usa Vercel: el backend tiene que llegar al SQL Server del servidor, que
+no está abierto a Internet, y la app guarda estado en memoria con un solo worker.
 
 ## Etapa 1 — Preparar desde local (Claude; no espera a nadie)
 - [x] **1.1** Resumen para REQ: [resumen_req.md](resumen_req.md) (qué se crea, qué se pide y avisos).
@@ -108,6 +110,8 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       renovación programada.
 
 ## Etapa 6 — Puesta en marcha
+- [ ] **6.0** Pasar `.env.production` a los objetos reales y reiniciar el servicio (después de 3.1–3.3; ver
+      [guia_servidor.md](guia_servidor.md)), y luego hacer el 3.4.
 - [ ] **6.1** Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `Briefing_Prueba_*`.
 - [ ] **6.2** Crear los usuarios reales (`python -m scripts.create_user <usuario>`) y borrar el usuario `prueba`.
 - [ ] **6.3** Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su
