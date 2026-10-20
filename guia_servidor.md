@@ -171,26 +171,48 @@ lo esperado hasta el 5.2.
 
 **5.2 Certificado con win-acme y renovación.** Copia propia de win-acme con otro `ClientName`: guarda sus
 renovaciones en `C:\ProgramData\win-acme-briefing` y su tarea programada se llama `win-acme-briefing renew (...)`, así
-que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vacío (en `C:\win-acme` está en `null`, revisado el 2026-10-20): si
-la copia trae una ruta, seguiría usando la
-carpeta de REQ. La instalación `C:\win-acme` de REQ no se usa ni se toca.
+que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vacío (en `C:\win-acme` está en `null`,
+revisado el 2026-10-20): si la copia trae una ruta, seguiría usando la carpeta de REQ. La instalación `C:\win-acme` de
+REQ no se usa ni se toca.
+
+La validación es **por DNS (DNS-01)**, no por HTTP. El 2026-10-20 la validación HTTP-01 falló: Let's Encrypt valida
+desde varios países, y el puerto 80 del servidor (también el de REQ) solo responde desde América y España; según
+check-host.net, desde el resto da timeout. Por DNS, Let's Encrypt consulta a DuckDNS y no llega al servidor.
+`scripts\duckdns_txt.ps1` publica y borra el TXT con la API de DuckDNS. Solo cambia el TXT del dominio `pickupec`, no su
+IP. Hace falta el **token de la cuenta de DuckDNS** que tiene `pickupec.duckdns.org`. Se guarda solo en el servidor,
+en un archivo que solo leen Administradores y SYSTEM (la tarea de renovación corre como SYSTEM).
 ```powershell
-$ac = "$env:windir\system32\inetsrv\appcmd.exe"
-$id = & $ac list site briefing /text:id
-"id del sitio: $id"
-Copy-Item C:\win-acme C:\win-acme-briefing -Recurse
+# 1. Copia de win-acme con ClientName propio (ya hecho el 2026-10-20; re-ejecutable)
+if (-not (Test-Path C:\win-acme-briefing)) { Copy-Item C:\win-acme C:\win-acme-briefing -Recurse }
 cd C:\win-acme-briefing
 $cfg = Get-Content settings.json -Raw
 [IO.File]::WriteAllText("C:\win-acme-briefing\settings.json", ($cfg -replace '"ClientName":\s*"win-acme"', '"ClientName": "win-acme-briefing"'))
 Select-String settings.json -Pattern 'ClientName|ConfigurationPath'   # "win-acme-briefing" y null: si no, parar
-.\wacs.exe --source iis --siteid $id --host briefing.pickupec.duckdns.org --installation iis --accepttos --emailaddress <correo>
+
+# 2. Token de DuckDNS (no se muestra en pantalla); solo Administradores (S-1-5-32-544) y SYSTEM (S-1-5-18)
+$tok = "C:\ProgramData\win-acme-briefing\duckdns_token.txt"
+$s = Read-Host "Token de DuckDNS" -AsSecureString
+[IO.File]::WriteAllText($tok, [Net.NetworkCredential]::new("", $s).Password)
+icacls $tok /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"
+
+# 3. Prueba del script sin Let's Encrypt: el TXT debe salir "prueba-briefing" y luego vacío
+$dns = "C:\apps\briefingREQ\scripts\duckdns_txt.ps1"
+powershell -ExecutionPolicy Bypass -File $dns create briefing.pickupec.duckdns.org _acme-challenge.briefing.pickupec.duckdns.org prueba-briefing
+nslookup -type=TXT _acme-challenge.briefing.pickupec.duckdns.org 8.8.8.8
+powershell -ExecutionPolicy Bypass -File $dns delete briefing.pickupec.duckdns.org _acme-challenge.briefing.pickupec.duckdns.org prueba-briefing
+
+# 4. Certificado y renovación (si el paso 3 no dio OK, parar)
+$id = & "$env:windir\system32\inetsrv\appcmd.exe" list site briefing /text:id
+.\wacs.exe --source iis --siteid $id --host briefing.pickupec.duckdns.org --validationmode dns-01 --validation script --dnsscript $dns --installation iis --accepttos
 .\wacs.exe --setuptaskscheduler
 Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State   # solo la de win-acme-briefing es nueva
-Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse -Filter *.renewal.json   # solo la de briefing
+Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') }   # solo la de briefing
 ```
-Si en la primera línea de salida de `wacs.exe` no aparece `win-acme-briefing`, parar: está usando la configuración de
-REQ. win-acme crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el límite de subida ya
-vienen en el `web.config` (pasos 5.2 y 5.3).
+La cuenta ACME de `win-acme-briefing` ya existe (2026-10-20, con el correo del responsable). En una instalación nueva
+se agrega `--emailaddress` con un correo real. Si en la primera línea de salida de
+`wacs.exe` no aparece `win-acme-briefing`, parar: está usando la configuración de REQ. win-acme ejecuta el script con
+`create`/`delete` y el nombre y valor del registro, y crea el binding 443 con SNI en el sitio `briefing`. La
+redirección 80 → 443, HSTS y el límite de subida ya vienen en el `web.config` (pasos 5.2 y 5.3).
 
 **Verificación**. El servidor está detrás de NAT y no llega a su propia IP pública: con el nombre público, `curl` da
 timeout desde el servidor (también con REQ). Estos tres se corren **desde fuera** (otro equipo o un celular con datos).
