@@ -105,7 +105,13 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6, instancia por defecto; BD
 `Asignacion_Retiro_eq`). **Nada de REQ se modificó**: solo se crearon objetos nuevos.
 
-**App**: corre con `npm start` en `:8001` (aún **no** es servicio). `backend/.env` (solo en el servidor, fuera de git):
+**App** (desde el 2026-10-20): servicio de Windows `briefingREQ` (NSSM, cuenta `LocalService`, un worker,
+`127.0.0.1:8001`) desde `C:\apps\briefingREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
+**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://briefing.pickupec.duckdns.org`,
+pero staging y SP `Briefing_Prueba_*`). Detrás del sitio de IIS `briefing` y la granja de ARR `briefing`; falta el
+certificado (paso 5.2 de `despliegue.md`). La prueba anterior, que corría con `npm start` desde
+`C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el Python del perfil de `OPCWEB`.
+Su `backend/.env` (solo en el servidor, fuera de git) era:
 `DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,
 `SP_RETIRO=dbo.sp_Briefing_Prueba`, `STAGING_COLUMNA_AGENCIA=AGENCIA`, `SP_RETIRO_PARAM_AGENCIA=@Agencia`,
 `APP_ENV=development`, `COOKIE_SECURE=false`, `FRONTEND_ORIGIN=http://localhost:8001`. Usuario de la app: `prueba`.
@@ -172,8 +178,10 @@ para los campos bit/fecha/float y el SP hace la conversión.
   Hosting (2026-10-19): en este mismo servidor, montado ya en modo prueba (contra `Briefing_Prueba_*`); no en
   Vercel, que no llegaría a la BD (1433 cerrado) ni conserva el estado en memoria de la app.
 - **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
-- El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`. El 8001 no está abierto en el firewall; al cerrar la
-  prueba se vuelve a `npm start` (`127.0.0.1`).
+- El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`; se paró el 2026-10-20 al instalar el servicio (que
+  escucha solo en `127.0.0.1`). El 8001 no está abierto en el firewall.
+- El servidor está detrás de NAT (`192.168.10.3` → `190.56.16.75`) y no llega a su propia IP pública: las pruebas con
+  el nombre público se hacen desde fuera.
 - **Cómo se consulta el servidor** (desde el 2026-10-19): el proyecto se termina desde el repo local y Claude no
   trabaja en el servidor. Claude entrega queries de solo lectura; el responsable las corre como `sa` en SSMS y pega el
   resultado en el chat. La cuenta de Windows `OPERACIONES-WEB\OPCWEB` no tiene login en SQL, y `briefing_app` solo lee
@@ -197,12 +205,13 @@ para los campos bit/fecha/float y el SP hace la conversión.
 
   Las mejoras a `Usp_Aplicar_Rebaja`, agregar columnas al destino y renovar el certificado de REQ quedan fuera.
 
-**Avance y pendientes** (2026-10-19): ~45 % del plan hecho. El código está terminado y los scripts SQL reales están
+**Avance y pendientes** (2026-10-20): ~66 % del plan hecho. El código está terminado y los scripts SQL reales están
 escritos, pero sin ejecutar. Lo que falta, en orden y con quién lo hace, está en el plan de
 [despliegue.md](despliegue.md) (etapas 1 a 6); las decisiones, en [preguntas_req.md](preguntas_req.md).
 La etapa 1 (desde local) está hecha: [resumen_req.md](resumen_req.md) para REQ y [guia_servidor.md](guia_servidor.md)
-con los comandos del servidor. Lo siguiente: pasarle el resumen a REQ, acordar la ventana y hacer el respaldo completo de la BD
-(paso 3.1 de la guía).
+con los comandos del servidor. Hosting (2026-10-20): etapa 4 hecha y etapa 5 hasta el **paso 5.2 (certificado), que
+quedó sin empezar**; se retoma ahí. En paralelo sigue pendiente pasarle el resumen a REQ, acordar la ventana y hacer
+el respaldo completo de la BD (paso 3.1 de la guía).
 
 **Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba
 (`*.xlsx`) y `.claude/` (reporte regenerado por la herramienta de Claude Code).

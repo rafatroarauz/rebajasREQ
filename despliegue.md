@@ -13,7 +13,7 @@ y estado de la prueba en [documentacion_proyectos.md](documentacion_proyectos.md
 Quién hace cada paso: **Claude** (repo local), **Responsable** (servidor, dominio, certificado y red), **REQ** (dueños
 de la app y la BD de Retiro de Equipos). Los comandos del servidor están en [guia_servidor.md](guia_servidor.md).
 
-## Avance al 2026-10-19 (estimado)
+## Avance al 2026-10-20 (estimado)
 Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; «Después de salir» no cuenta.
 
 | Etapa | Peso | Hecho | Qué falta |
@@ -22,10 +22,24 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
 | 1 Preparar desde local | 5 % | 100 % | Nada |
 | 2 Decisiones | 15 % | ~90 % | Decididas (2026-10-19); falta pasarle a REQ el resumen y acordar la ventana del `009` y del piloto |
 | 3 Base de datos | 20 % | ~40 % | Scripts escritos; falta respaldo, OK de REQ, ejecutarlos, `009`, rotar la clave |
-| 4 Servidor | 20 % | ~15 % | Script de NSSM escrito; lo demás pendiente |
-| 5 Dominio y HTTPS | 10 % | 0 % | Sitio de IIS, certificado, redirección |
+| 4 Servidor | 20 % | 100 % | Hecho (2026-10-20), en modo prueba: servicio `briefingREQ` en marcha |
+| 5 Dominio y HTTPS | 10 % | ~50 % | 5.0, 5.1 y 5.3 hechos; **sigue el 5.2** (certificado), después 5.5 |
 | 6 Puesta en marcha | 15 % | 0 % | Limpieza, usuarios, prueba de humo, piloto, monitoreo |
-| **Total** | | **~45 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
+| **Total** | | **~66 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
+
+**Dónde quedamos (2026-10-20)**: la etapa 4 terminada y la 5 hasta el **paso 5.2, sin empezar**. Mañana se sigue por el
+5.2 de [guia_servidor.md](guia_servidor.md): copia `C:\win-acme-briefing`, `ClientName` propio y `wacs.exe`. Hace falta
+el id del sitio `briefing` (lo saca el propio comando) y un correo para Let's Encrypt. Estado del servidor:
+- servicio `briefingREQ` (NSSM, `LocalService`) en marcha en `127.0.0.1:8001`, desde `C:\apps\briefingREQ`, con
+  `.env.production` en modo prueba (`Briefing_Prueba_*`); `/api/health` → 200;
+- Python 3.13.14 en `C:\Python313` (paquete NuGet) y NSSM en `C:\nssm`; tarea «Briefing limpiar logs» creada;
+- sitio de IIS `briefing` (pool `briefing`, `C:\inetpub\briefing`) y granja de ARR `briefing` → `127.0.0.1:8001`,
+  timeout 5 min; responde 301 hacia https y deja pasar `/.well-known/acme-challenge/`. REQ sigue igual (200 en https);
+- la prueba vieja (`C:\briefREQ\briefingREQ-main`, `npm start`) está parada y **no vuelve a arrancar**: el instalador de
+  Python dejó incompleto el Python del perfil de `OPCWEB` (ver 4.2). Pendiente: desinstalar los restos de «Python
+  3.13.14» de `C:\Program Files\Python313` y, si se quiere, reinstalar el de `OPCWEB`;
+- el servidor está detrás de NAT (`192.168.10.3` → `190.56.16.75`) y no llega a su propia IP pública: las pruebas con el
+  nombre público se hacen desde fuera (p. ej. un celular con datos), o desde el servidor contra `127.0.0.1` con `Host`.
 
 Ruta crítica: **2.1 (resumen a REQ y ventana) → etapa 3 → 6.0 → etapa 6**. Las etapas 4 y 5 (hosting) **no esperan
 a la 3**: se montan ya en modo prueba, contra los objetos `Briefing_Prueba_*` (sección «Montar el hosting ya» de
@@ -86,7 +100,7 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       `FRONTEND_ORIGIN` final, staging y SP reales, `SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO` y `SP_TIMEOUT_SECONDS` con
       margen (~300 s). Nunca copiar el `.env` de pruebas ni subirlo a git.
 - [x] **4.4** (2026-10-20) Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (el firewall no abre el 8001).
-- [ ] **4.5** Instalar NSSM (en `C:\nssm` desde el 2026-10-20) y correr, como administrador,
+- [x] **4.5** (2026-10-20) Instalar NSSM (en `C:\nssm`) y correr, como administrador,
       `scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm <ruta>\nssm.exe`. El script:
       - comprueba los requisitos;
       - crea el servicio `briefingREQ` con `uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1` y
@@ -99,14 +113,14 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [x] **5.0** Comprobaciones previas de solo lectura (2026-10-20): sin reglas globales de rewrite ni granjas; REQ con
       bindings comodín en 80/443 más `pickupec.duckdns.org` con SNI; sin renovaciones ni tareas de win-acme. Falta ver
       `ClientName`/`ConfigurationPath` de `C:\win-acme\settings.json` antes del 5.2.
-- [ ] **5.1** Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI). Granja de
+- [x] **5.1** (2026-10-20; falta el binding 443, que lo crea win-acme en el 5.2) Sitio **nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` en 80 y 443 (SNI). Granja de
       ARR propia (`briefing`, servidor `127.0.0.1:8001`, timeout 300 s) y regla de rewrite **del sitio** hacia esa
       granja, enviando `X-Forwarded-For`. Al crear la granja, **rechazar** la regla global que ofrece IIS. URL Rewrite y
       ARR ya están instalados y el proxy activo. No se toca el `Default Web Site` de REQ ni los ajustes globales de ARR.
-- [ ] **5.2** Certificado de Let's Encrypt con una **copia propia** de win-acme (`C:\win-acme-briefing`, con
+- [ ] **5.2** ⏸ **Aquí quedamos (2026-10-20), sin empezar.** Certificado de Let's Encrypt con una **copia propia** de win-acme (`C:\win-acme-briefing`, con
       `ClientName` propio, para que su tarea no renueve también el certificado de REQ), validación HTTP-01 por el 80,
       **dejando la renovación programada**. Redirigir 80 → 443 y activar HSTS.
-- [ ] **5.3** Límite de subida en el `web.config` del sitio (30 MB en IIS; la app corta a 25 con `MAX_UPLOAD_MB`; el
+- [x] **5.3** (2026-10-20, con el `web.config` del 5.1) Límite de subida en el `web.config` del sitio (30 MB en IIS; la app corta a 25 con `MAX_UPLOAD_MB`; el
       Excel real pesa ~4 MB). Ya viene en `deploy/iis/web.config`. El timeout lo da la granja (5.1); si no se usa granja, `SP_TIMEOUT_SECONDS` menor a 120 s en
       `.env.production`.
 - [ ] **5.4** (Opcional) Restringir por IP en el sitio de Briefing si más adelante hace falta (P10: hoy es público).

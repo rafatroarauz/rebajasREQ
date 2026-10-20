@@ -175,12 +175,15 @@ que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vac�
 la copia trae una ruta, seguiría usando la
 carpeta de REQ. La instalación `C:\win-acme` de REQ no se usa ni se toca.
 ```powershell
+$ac = "$env:windir\system32\inetsrv\appcmd.exe"
+$id = & $ac list site briefing /text:id
+"id del sitio: $id"
 Copy-Item C:\win-acme C:\win-acme-briefing -Recurse
 cd C:\win-acme-briefing
-if (-not (Test-Path settings.json)) { Copy-Item settings_default.json settings.json }
-notepad settings.json   # en "Client": "ClientName": "win-acme-briefing" y "ConfigurationPath": null (o "")
-Select-String settings.json -Pattern 'ClientName|ConfigurationPath'   # comprobarlo antes de seguir
-.\wacs.exe --source iis --siteid <id> --host briefing.pickupec.duckdns.org --installation iis --accepttos --emailaddress <correo>
+$cfg = Get-Content settings.json -Raw
+[IO.File]::WriteAllText("C:\win-acme-briefing\settings.json", ($cfg -replace '"ClientName":\s*"win-acme"', '"ClientName": "win-acme-briefing"'))
+Select-String settings.json -Pattern 'ClientName|ConfigurationPath'   # "win-acme-briefing" y null: si no, parar
+.\wacs.exe --source iis --siteid $id --host briefing.pickupec.duckdns.org --installation iis --accepttos --emailaddress <correo>
 .\wacs.exe --setuptaskscheduler
 Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State   # solo la de win-acme-briefing es nueva
 Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse -Filter *.renewal.json   # solo la de briefing
@@ -189,7 +192,11 @@ Si en la primera línea de salida de `wacs.exe` no aparece `win-acme-briefing`, 
 REQ. win-acme crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el límite de subida ya
 vienen en el `web.config` (pasos 5.2 y 5.3).
 
-**Verificación**
+**Verificación**. El servidor está detrás de NAT y no llega a su propia IP pública: con el nombre público, `curl` da
+timeout desde el servidor (también con REQ). Estos tres se corren **desde fuera** (otro equipo o un celular con datos).
+Desde el servidor se prueba contra `127.0.0.1`, por ejemplo
+`curl.exe -sI -H "Host: briefing.pickupec.duckdns.org" http://127.0.0.1/` o, para el 443,
+`curl.exe -s --resolve briefing.pickupec.duckdns.org:443:127.0.0.1 https://briefing.pickupec.duckdns.org/api/health`.
 ```powershell
 curl.exe -sI http://briefing.pickupec.duckdns.org/            # 301 hacia https
 curl.exe -s https://briefing.pickupec.duckdns.org/api/health  # {"ok":true}
