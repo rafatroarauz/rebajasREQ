@@ -76,12 +76,19 @@ New-Item -ItemType Directory -Force C:\apps | Out-Null
 git clone https://github.com/rafatroarauz/briefingREQ.git C:\apps\briefingREQ
 ```
 
-**4.2 Python para todos los usuarios, venv y build.** Descargar el instalador de Python 3.13 (64 bits) de
-python.org y luego:
+**4.2 Python para todos los usuarios, venv y build.** Python 3.13.14 (la versión de la prueba) desde el paquete
+oficial de NuGet de python.org, extraído en `C:\Python313`. **No usar el instalador `.exe`**: con un Python de la misma
+versión ya instalado para un usuario (el de `OPCWEB`), intenta moverlo a «todos los usuarios», falla (`0x80070643`) y
+deja los dos incompletos (pasó el 2026-10-20).
 ```powershell
-.\python-3.13.*-amd64.exe /quiet InstallAllUsers=1 PrependPath=1 TargetDir="C:\Program Files\Python313"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Invoke-WebRequest https://www.nuget.org/api/v2/package/python/3.13.14 -OutFile $env:TEMP\python.zip -UseBasicParsing
+Expand-Archive $env:TEMP\python.zip $env:TEMP\python-nuget -Force
+Copy-Item $env:TEMP\python-nuget\tools C:\Python313 -Recurse
+icacls C:\Python313 /grant "NT AUTHORITY\LocalService:(OI)(CI)RX"
+C:\Python313\python.exe --version   # Python 3.13.14
 cd C:\apps\briefingREQ\backend
-& "C:\Program Files\Python313\python.exe" -m venv .venv
+C:\Python313\python.exe -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 cd C:\apps\briefingREQ
 npm run install:all
@@ -91,7 +98,7 @@ npm run build
 **4.3 `.env.production`**
 ```powershell
 Copy-Item backend\.env.production.example backend\.env.production
-& "C:\Program Files\Python313\python.exe" -c "import secrets; print(secrets.token_urlsafe(64))"   # -> JWT_SECRET
+C:\Python313\python.exe -c "import secrets; print(secrets.token_urlsafe(64))"   # -> JWT_SECRET
 notepad backend\.env.production
 ```
 Completar estos valores:
@@ -107,7 +114,10 @@ poner `DB_TRUST_SERVER_CERTIFICATE=yes` (la prueba ya conectaba así). No copiar
 Get-NetTCPConnection -LocalPort 8001 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
 ```
 
-**4.5 Servicio con NSSM**: descargar nssm 2.24 de https://nssm.cc y extraer `win64\nssm.exe` en `C:\nssm\`.
+**4.5 Servicio con NSSM**: descargar `https://nssm.cc/release/nssm-2.24.zip` y extraer `win64\nssm.exe` en
+`C:\nssm\`. Si nssm.cc da 503 (pasó el 2026-10-20), el mismo zip está en
+`https://web.archive.org/web/2024id_/https://nssm.cc/release/nssm-2.24.zip`
+(SHA-256 `727D1E42275C605E0F04ABA98095C38A8E1E46DEF453CDFFCE42869428AA6743`).
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\apps\briefingREQ\scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm C:\nssm\nssm.exe
 ```
@@ -161,13 +171,14 @@ lo esperado hasta el 5.2.
 
 **5.2 Certificado con win-acme y renovación.** Copia propia de win-acme con otro `ClientName`: guarda sus
 renovaciones en `C:\ProgramData\win-acme-briefing` y su tarea programada se llama `win-acme-briefing renew (...)`, así
-que solo renueva Briefing. `ConfigurationPath` tiene que quedar vacío: si la copia trae una ruta, seguiría usando la
+que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vacío (en `C:\win-acme` está en `null`, revisado el 2026-10-20): si
+la copia trae una ruta, seguiría usando la
 carpeta de REQ. La instalación `C:\win-acme` de REQ no se usa ni se toca.
 ```powershell
 Copy-Item C:\win-acme C:\win-acme-briefing -Recurse
 cd C:\win-acme-briefing
 if (-not (Test-Path settings.json)) { Copy-Item settings_default.json settings.json }
-notepad settings.json   # en "Client": "ClientName": "win-acme-briefing" y "ConfigurationPath": "" (vacío)
+notepad settings.json   # en "Client": "ClientName": "win-acme-briefing" y "ConfigurationPath": null (o "")
 Select-String settings.json -Pattern 'ClientName|ConfigurationPath'   # comprobarlo antes de seguir
 .\wacs.exe --source iis --siteid <id> --host briefing.pickupec.duckdns.org --installation iis --accepttos --emailaddress <correo>
 .\wacs.exe --setuptaskscheduler

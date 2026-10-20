@@ -76,24 +76,24 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [ ] **3.4** Rotar la contraseña de `briefing_app` y quitar los permisos de prueba (REVOKE comentados en el `000`).
 
 ## Etapa 4 — Servidor (Responsable, con la guía del paso 1.2)
-- [ ] **4.1** Crear `C:\apps\briefingREQ` (hoy la prueba corre desde `C:\briefREQ\briefingREQ-main`) y clonar el repo
+- [x] **4.1** (2026-10-20) Crear `C:\apps\briefingREQ` (hoy la prueba corre desde `C:\briefREQ\briefingREQ-main`) y clonar el repo
       por HTTPS.
-- [ ] **4.2** Instalar Python 3.13 **para todos los usuarios** (hoy está en el perfil de `OPCWEB`, que la cuenta del
-      servicio no puede leer); crear `backend\.venv`, `pip install -r requirements.txt`, `npm run install:all` y
-      `npm run build`.
-- [ ] **4.3** `backend\.env.production` desde `backend\.env.production.example`: `APP_ENV=production`,
+- [x] **4.2** (2026-10-20) Python 3.13.14 **para todos los usuarios** en `C:\Python313`, desde el paquete NuGet de
+      python.org (el instalador `.exe` chocó con el Python del perfil de `OPCWEB` y dejó los dos incompletos); crear
+      `backend\.venv`, `pip install -r requirements.txt`, `npm run install:all` y `npm run build`.
+- [x] **4.3** (2026-10-20, en modo prueba: staging y SP `Briefing_Prueba_*`) `backend\.env.production` desde `backend\.env.production.example`: `APP_ENV=production`,
       `COOKIE_SECURE=true`, `JWT_SECRET` nuevo (`python -c "import secrets; print(secrets.token_urlsafe(64))"`),
       `FRONTEND_ORIGIN` final, staging y SP reales, `SP_RETIRO_PARAM_ARCHIVO`/`_USUARIO` y `SP_TIMEOUT_SECONDS` con
       margen (~300 s). Nunca copiar el `.env` de pruebas ni subirlo a git.
-- [ ] **4.4** Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (el firewall no abre el 8001).
-- [ ] **4.5** Instalar NSSM (no está instalado) y correr, como administrador,
+- [x] **4.4** (2026-10-20) Parar el uvicorn de prueba lanzado a mano con `--host 0.0.0.0` (el firewall no abre el 8001).
+- [ ] **4.5** Instalar NSSM (en `C:\nssm` desde el 2026-10-20) y correr, como administrador,
       `scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm <ruta>\nssm.exe`. El script:
       - comprueba los requisitos;
       - crea el servicio `briefingREQ` con `uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1` y
         `ENV_FILE=.env.production`, con la cuenta `LocalService`, que solo puede leer la app y escribir en `logs`;
       - lo configura con reinicio automático, arranque diferido y log en `logs\briefing.log`, rotado a los 10 MB;
       - al final prueba `/api/health`.
-- [ ] **4.6** Programar la limpieza de logs del paso 1.3.
+- [x] **4.6** (2026-10-20) Programar la limpieza de logs del paso 1.3.
 
 ## Etapa 5 — Dominio y HTTPS (Responsable)
 - [x] **5.0** Comprobaciones previas de solo lectura (2026-10-20): sin reglas globales de rewrite ni granjas; REQ con

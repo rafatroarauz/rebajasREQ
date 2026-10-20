@@ -76,8 +76,9 @@ Set-Nssm AppRotateOnline 1
 Set-Nssm AppRotateBytes 10485760
 Set-Nssm AppExit Default Restart
 Set-Nssm AppRestartDelay 5000
-sc.exe config $Servicio obj= $Cuenta password= "" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Fallo: no se pudo asignar la cuenta $Cuenta al servicio" }
+# Con NSSM y no con sc.exe: PowerShell 5.1 descarta el argumento vacío de `password= ""` y sc.exe falla.
+# LocalService es una cuenta integrada: no lleva contraseña.
+Set-Nssm ObjectName $Cuenta
 
 & $Nssm start $Servicio | Out-Null
 Start-Sleep -Seconds 5
