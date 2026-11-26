@@ -1,4 +1,4 @@
-# Instala (o reconfigura) Briefing como servicio de Windows con NSSM: un solo worker, solo en 127.0.0.1:8001,
+# Instala (o reconfigura) rebajasREQ como servicio de Windows con NSSM: un solo worker, solo en 127.0.0.1:8001,
 # detras del proxy de IIS. Lo ejecuta un administrador en el servidor. Re-ejecutable: si el servicio ya existe,
 # solo lo reconfigura y lo reinicia.
 #
@@ -11,15 +11,15 @@
 #   - El uvicorn de prueba detenido (el puerto 8001 debe estar libre).
 #
 # Uso (PowerShell como administrador):
-#   powershell -ExecutionPolicy Bypass -File scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm C:\nssm\nssm.exe
+#   powershell -ExecutionPolicy Bypass -File scripts\servicio_nssm.ps1 -Carpeta C:\apps\rebajasREQ -Nssm C:\nssm\nssm.exe
 #
-# Logs: <Carpeta>\logs\briefing.log (salida y errores), rotado por NSSM al pasar de 10 MB. NSSM no borra los
+# Logs: <Carpeta>\logs\rebajasreq.log (salida y errores), rotado por NSSM al pasar de 10 MB. NSSM no borra los
 # archivos rotados: hay que limpiarlos a mano o con una tarea programada.
 
 param(
-    [string]$Carpeta = "C:\apps\briefingREQ",
+    [string]$Carpeta = "C:\apps\rebajasREQ",
     [string]$Nssm = "nssm.exe",
-    [string]$Servicio = "briefingREQ",
+    [string]$Servicio = "rebajasREQ",
     [string]$Cuenta = "NT AUTHORITY\LocalService"
 )
 $ErrorActionPreference = "Stop"
@@ -27,7 +27,7 @@ $ErrorActionPreference = "Stop"
 $backend = Join-Path $Carpeta "backend"
 $python = Join-Path $backend ".venv\Scripts\python.exe"
 $logs = Join-Path $Carpeta "logs"
-$log = Join-Path $logs "briefing.log"
+$log = Join-Path $logs "rebajasreq.log"
 
 # ---- Comprobaciones: si alguna falla, no se cambia nada ----
 if (-not (Get-Command $Nssm -ErrorAction SilentlyContinue)) { throw "No se encontro nssm.exe (${Nssm})" }
@@ -66,8 +66,8 @@ Set-Nssm Application $python
 Set-Nssm AppParameters "-m uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1"
 Set-Nssm AppDirectory $backend
 Set-Nssm AppEnvironmentExtra "ENV_FILE=.env.production" "PYTHONUNBUFFERED=1"
-Set-Nssm DisplayName "Briefing REQ"
-Set-Nssm Description "Briefing: carga de rebajas (FastAPI en 127.0.0.1:8001, detras de IIS)"
+Set-Nssm DisplayName "rebajasREQ"
+Set-Nssm Description "rebajasREQ: carga de rebajas (FastAPI en 127.0.0.1:8001, detras de IIS)"
 Set-Nssm Start SERVICE_DELAYED_AUTO_START
 Set-Nssm AppStdout $log
 Set-Nssm AppStderr $log

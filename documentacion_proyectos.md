@@ -1,4 +1,4 @@
-# Ecosistema Asignación + Briefing
+# Ecosistema Asignación + rebajasREQ
 
 Documento de contexto de los dos proyectos que conectan **Cobranza** con la app de **Retiro de Equipos**.
 Se mantiene actualizado junto con los README de cada proyecto.
@@ -6,7 +6,7 @@ Se mantiene actualizado junto con los README de cada proyecto.
 | Proyecto | Carpeta | Documentación |
 |---|---|---|
 | Asignación | `Front_Asig_REQ/` | `Front_Asig_REQ/README.md` |
-| Briefing | `briefingREQ/` | `briefingREQ/README.md` |
+| rebajasREQ | `rebajasREQ/` | `rebajasREQ/README.md` |
 
 Ambos usan el mismo stack (FastAPI + pyodbc + SQL Server, React + Vite + Tailwind + shadcn) y el mismo patrón de login.
 **Todo el intercambio de archivos es en Excel (`.xlsx`)**; no hay CSV en ningún punto.
@@ -15,14 +15,14 @@ Ambos usan el mismo stack (FastAPI + pyodbc + SQL Server, React + Vite + Tailwin
 
 Por seguridad, la base de datos del servidor de **Cobranza** está aislada y **no puede comunicarse directamente** con el
 servidor que aloja la aplicación de **Retiro de Equipos**. Esta última es una aplicación externa, ajena a estos dos
-proyectos; solo se le toca su base de datos desde Briefing.
+proyectos; solo se le toca su base de datos desde rebajasREQ.
 
 Al no haber canal directo, la información viaja de forma manual: un usuario de Cobranza extrae un Excel, lo comparte con
-las agencias, y las agencias devuelven un Excel con las actualizaciones. Asignación cubre el viaje de ida y Briefing el de
+las agencias, y las agencias devuelven un Excel con las actualizaciones. Asignación cubre el viaje de ida y rebajasREQ el de
 vuelta.
 
 > **Terminología**: en Asignación, **«Bajas»** es un insumo propio (viene de una BD externa y alimenta la asignación
-> mensual). En Briefing se habla de **«rebajas»**: las actualizaciones que las agencias envían. No son lo mismo.
+> mensual). En rebajasREQ se habla de **«rebajas»**: las actualizaciones que las agencias envían. No son lo mismo.
 
 ## Aplicación Asignación
 
@@ -40,10 +40,10 @@ Flujo:
 4. Exportar a Excel (`Asignacion_YYYYMM.xlsx`); al exportar se completa el periodo. Ese archivo es el que se comparte con
    las agencias.
 
-## Aplicación Briefing
+## Aplicación rebajasREQ
 
 **Objetivo**: aplicar rebajas y actualizaciones (p. ej. un cliente ya pagó y hay que cancelar el retiro de su equipo).
-A las agencias se les envía un Excel con estas actualizaciones; ellas lo suben en formato **`.xlsx`** a Briefing, y la
+A las agencias se les envía un Excel con estas actualizaciones; ellas lo suben en formato **`.xlsx`** a rebajasREQ, y la
 app actualiza directamente la base de datos de **Retiro de Equipos**.
 
 - La agencia sale de la **columna `AGENCIA` del propio Excel** (obligatoria en todas las filas; un archivo puede traer
@@ -71,7 +71,7 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
                                                          │ 2. Cobranza envía a cada agencia el Excel
                                                          │    con las rebajas/actualizaciones
                                                          ▼
-                                      Agencia sube el .xlsx en Briefing (la agencia va en el Excel)
+                                      Agencia sube el .xlsx en rebajasREQ (la agencia va en el Excel)
                                                          │ 3. Vista previa → confirmar
                                                          ▼
                                       Staging (reemplaza solo las agencias del Excel)
@@ -83,34 +83,39 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 1. Cobranza (vía **Asignación**) extrae los insumos, genera la asignación y la exporta a Excel.
 2. El Excel se comparte manualmente con las agencias (único puente entre servidores).
 3. Cuando hay rebajas o actualizaciones, se envía a cada agencia su Excel.
-4. La agencia inicia sesión en **Briefing** y sube el `.xlsx`; revisa los avisos y confirma.
-5. Briefing reemplaza en staging las filas de las agencias del Excel y ejecuta el SP por cada una.
+4. La agencia inicia sesión en **rebajasREQ** y sube el `.xlsx`; revisa los avisos y confirma.
+5. rebajasREQ reemplaza en staging las filas de las agencias del Excel y ejecuta el SP por cada una.
 6. El SP actualiza la base de **Retiro de Equipos**; el resultado queda en la bitácora y, si falla, se reintenta.
 
-## Repositorio y despliegue de Briefing
+## Repositorio y despliegue de rebajasREQ
 
-- Repo propio de `briefingREQ/` (solo Briefing): https://github.com/rafatroarauz/briefingREQ.git, rama `main`. El git de
+- Repo propio de `rebajasREQ/` (solo rebajasREQ): https://github.com/rafatroarauz/rebajasREQ.git, rama `main`. El git de
   `Documents\Claro` es aparte y no se sube. En este repo el email de commit es el noreply de GitHub (GitHub bloquea
   pushes que expongan el correo real).
-- Destino: servidor **Windows Server** que aloja REQ, en carpeta propia (`C:\apps\briefingREQ`). No se toca código ni
+- Destino: servidor **Windows Server** que aloja REQ, en carpeta propia (`C:\apps\rebajasREQ`). No se toca código ni
   infraestructura de REQ. El `.env` vive solo en el servidor (nunca en git).
-- Pruebas contra la BD de REQ sobre objetos ficticios con nombres propios (`Briefing_Prueba_*`), con un login propio de
-  mínimo privilegio (`briefing_app`), no con `sa`. No ejecutar `sql/pruebas/003_prueba_local.sql` tal cual en esa BD (hace
+- Pruebas contra la BD de REQ sobre objetos ficticios con nombres propios (`RebajasREQ_Prueba_*`), con un login propio de
+  mínimo privilegio (`rebajasreq_app`), no con `sa`. No ejecutar `sql/pruebas/003_prueba_local.sql` tal cual en esa BD (hace
   `DROP TABLE`). Los scripts 001/002/004 crean `AppUsuarios`/`AppCargas` en la BD: confirmar antes de correrlos.
 - Git desde el servidor: el puerto 22 hacia GitHub está bloqueado, así que el remoto `origin` es **HTTPS** y el push
   usa el Git Credential Manager de Windows (login de GitHub o token personal). El repo es privado.
 
 ## Estado de la prueba en el servidor de REQ (2026-10-16)
 
+> **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. Esta sección ya usa los nombres
+> nuevos, pero en el servidor siguen los viejos (servicio y carpeta `briefingREQ`, sitio/pool/granja `briefing`,
+> `win-acme-briefing`, login `briefing_app`, objetos `Briefing_Prueba_*`, dominio `briefingreq.duckdns.org`) hasta
+> hacer el paso R de `guia_servidor.md`.
+
 Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6, instancia por defecto; BD
 `Asignacion_Retiro_eq`). **Nada de REQ se modificó**: solo se crearon objetos nuevos.
 
-**App** (desde el 2026-10-20): servicio de Windows `briefingREQ` (NSSM, cuenta `LocalService`, un worker,
-`127.0.0.1:8001`) desde `C:\apps\briefingREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
-**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://briefingreq.duckdns.org`,
-pero staging y SP `Briefing_Prueba_*`). Detrás del sitio de IIS `briefing` y la granja de ARR `briefing`, en
-**`https://briefingreq.duckdns.org`**, con certificado de Let's Encrypt validado por DNS con DuckDNS y renovación
-programada propia (`win-acme-briefing`). Detalle en el paso 5.2 de `guia_servidor.md`. La prueba anterior, que corría con `npm start` desde
+**App** (desde el 2026-10-20): servicio de Windows `rebajasREQ` (NSSM, cuenta `LocalService`, un worker,
+`127.0.0.1:8001`) desde `C:\apps\rebajasREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
+**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://rebajasreq.duckdns.org`,
+pero staging y SP `RebajasREQ_Prueba_*`). Detrás del sitio de IIS `rebajasreq` y la granja de ARR `rebajasreq`, en
+**`https://rebajasreq.duckdns.org`**, con certificado de Let's Encrypt validado por DNS con DuckDNS y renovación
+programada propia (`win-acme-rebajasreq`). Detalle en el paso 5.2 de `guia_servidor.md`. La prueba anterior, que corría con `npm start` desde
 `C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el Python del perfil de `OPCWEB`.
 Su `backend/.env` (solo en el servidor, fuera de git) era:
 `DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,
@@ -121,23 +126,24 @@ Su `backend/.env` (solo en el servidor, fuera de git) era:
 
 | Script | Qué hace |
 |---|---|
-| `000_login_briefing_app.sql` | Login/usuario `briefing_app` con permisos mínimos. Se corre antes y **otra vez después** de crear los objetos (los GRANT se saltan lo que aún no existe). En el repo la clave es el placeholder `CAMBIA_ESTA_CLAVE`: se cambia al ejecutarlo, nunca se commitea. |
+| `000_login_rebajasreq_app.sql` | Login/usuario `rebajasreq_app` con permisos mínimos. Se corre antes y **otra vez después** de crear los objetos (los GRANT se saltan lo que aún no existe). En el repo la clave es el placeholder `CAMBIA_ESTA_CLAVE`: se cambia al ejecutarlo, nunca se commitea. |
+| `010_renombrar_a_rebajasreq.sql` | Una sola vez (paso R): renombra `Briefing_Prueba_*` a `RebajasREQ_Prueba_*` y borra `sp_Briefing_Prueba` y el login `briefing_app`. Con el servicio parado; después van el `005` y el `000`. |
 | `001`, `002`, `004` | `dbo.AppUsuarios`, `dbo.AppCargas` (bitácora) y su columna `Agencia`. |
 | `pruebas/003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
-| `pruebas/005_prueba_remoto.sql` | `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
+| `pruebas/005_prueba_remoto.sql` | `RebajasREQ_Prueba_Staging`, `RebajasREQ_Prueba_Destino`, `sp_RebajasREQ_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
 | `pruebas/006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
-| `pruebas/009_prueba_controlada.sql` | Prueba del SP real (paso 3.3 de `despliegue.md`): reaplica a SMART LEGAL las filas del último Excel que cargó REQ (subido antes a Briefing en modo prueba; el script comprueba que el contenido coincida) y compara el destino y la asignación con un respaldo propio (`Briefing_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
-| `007_staging_real.sql` | **Borrador, sin ejecutar.** `dbo.Briefing_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
-| `008_sp_real.sql` | **Borrador, sin ejecutar.** `dbo.sp_Briefing_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
+| `pruebas/009_prueba_controlada.sql` | Prueba del SP real (paso 3.3 de `despliegue.md`): reaplica a SMART LEGAL las filas del último Excel que cargó REQ (subido antes a rebajasREQ en modo prueba; el script comprueba que el contenido coincida) y compara el destino y la asignación con un respaldo propio (`RebajasREQ_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
+| `007_staging_real.sql` | **Borrador, sin ejecutar.** `dbo.RebajasREQ_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
+| `008_sp_real.sql` | **Borrador, sin ejecutar.** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
 
-**Permisos de `briefing_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `Briefing_Prueba_Staging`
-(SELECT/INSERT/DELETE) y EXECUTE en `sp_Briefing_Prueba`. A `Briefing_Prueba_Destino` no tiene acceso directo: lo escribe
+**Permisos de `rebajasreq_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `RebajasREQ_Prueba_Staging`
+(SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Prueba`. A `RebajasREQ_Prueba_Destino` no tiene acceso directo: lo escribe
 el SP por encadenamiento de propiedad. No tiene permisos sobre ningún objeto de REQ.
 
 **Destino real** (referencia, no se toca): `dbo.Tbl_Rebaja_Retiro_Equipos` — `Id` (identity), `CONTRATO`, `NUMERO_SERIE`,
 `TIPO` (NOT NULL), `ESTADO_PRODUCTO`, `TIPO_MORA`, `APLICA` (bit, NOT NULL), `PAGO` (bit), `FECHA_PAGO` (date),
 `Gestion_Agencia`, `AGENCIA` (NOT NULL), `OBS_FINAL`, `Fecha_Carga_UTC` y `LoteId` (con default), `ArchivoOrigen`,
-`FilaNumero`, `CargadoPorUsuario`, `saldo` (float). Las tablas `Briefing_Prueba_*` la imitan; el staging usa NVARCHAR
+`FilaNumero`, `CargadoPorUsuario`, `saldo` (float). Las tablas `RebajasREQ_Prueba_*` la imitan; el staging usa NVARCHAR
 para los campos bit/fecha/float y el SP hace la conversión.
 
 **Excel real de ejemplo** (`book1.xlsx`, 50 449 filas, una sola agencia `SMART LEGAL`, 3.9 MB): columnas `IDPERIODO`,
@@ -148,7 +154,7 @@ para los campos bit/fecha/float y el SP hace la conversión.
 714 ms, llegaron las 50 449 filas a Destino y ningún valor quedó sin convertir (detalle en `preguntas_req.md`).
 
 **Hallazgos en el servidor** (2026-10-19, solo lectura; detalle en `preguntas_req.md`):
-- **REQ ya carga rebajas**: la app de Retiro de Equipos (.NET, conectada como `sa`) hace lo mismo que Briefing (visto
+- **REQ ya carga rebajas**: la app de Retiro de Equipos (.NET, conectada como `sa`) hace lo mismo que rebajasREQ (visto
   en Query Store):
   1. `DELETE ... WHERE AGENCIA = @agencia` en `Tbl_Rebaja_Retiro_Equipos`;
   2. `insert bulk` del Excel, con un `LoteId` por carga, `ArchivoOrigen` y `CargadoPorUsuario`;
@@ -157,9 +163,9 @@ para los campos bit/fecha/float y el SP hace la conversión.
 
   La regla es «la última carga de una agencia reemplaza a la anterior». Por esa vía hay 235 387 filas de 6 agencias,
   del 2026-08-20 al 2026-10-17.
-- **Convivencia** (decisión del responsable, 2026-10-19): REQ no se puede modificar mientras Briefing esté en pruebas,
-  así que las dos cargas conviven. En pruebas no chocan, porque Briefing solo escribe en `Briefing_Prueba_*`. En
-  producción gana la última carga de cada agencia, así que cada agencia debe cargarse por una sola vía. Cuando Briefing
+- **Convivencia** (decisión del responsable, 2026-10-19): REQ no se puede modificar mientras rebajasREQ esté en pruebas,
+  así que las dos cargas conviven. En pruebas no chocan, porque rebajasREQ solo escribe en `RebajasREQ_Prueba_*`. En
+  producción gana la última carga de cada agencia, así que cada agencia debe cargarse por una sola vía. Cuando rebajasREQ
   entre a producción se podrá cambiar REQ, por ejemplo para retirar su carga.
 - **SP real propuesto**: copiar lo que hace REQ, en una transacción con `TRY/CATCH`:
   1. `DELETE` de `@Agencia`;
@@ -175,10 +181,11 @@ para los campos bit/fecha/float y el SP hace la conversión.
     proxy ya activo;
   - certificado de Let's Encrypt emitido con win-acme, **sin renovación programada** (vence el 2027-01-12);
   - el firewall solo abre 80 y 443.
-  Briefing está en un sitio propio de IIS, con el dominio `briefingreq.duckdns.org`. Al principio se pensó en
-  `briefing.pickupec.duckdns.org`, pero `pickupec` es de otra cuenta de DuckDNS.
+  rebajasREQ está en un sitio propio de IIS, con el dominio `rebajasreq.duckdns.org`. Al principio se pensó en
+  `briefing.pickupec.duckdns.org`, pero `pickupec` es de otra cuenta de DuckDNS; del 2026-10-20 al 2026-11-26 fue
+  `briefingreq.duckdns.org`.
   El puerto 80 solo responde desde América y España, así que el certificado se valida por DNS (DNS-01) y no por HTTP.
-  Hosting (2026-10-19): en este mismo servidor, montado ya en modo prueba (contra `Briefing_Prueba_*`); no en
+  Hosting (2026-10-19): en este mismo servidor, montado ya en modo prueba (contra `RebajasREQ_Prueba_*`); no en
   Vercel, que no llegaría a la BD (1433 cerrado) ni conserva el estado en memoria de la app.
 - **Riesgo de la BD**: último respaldo completo del 2026-07-28. Modelo FULL sin respaldos de log: el log ocupa 14,7 GB.
 - El uvicorn de la prueba se lanzó a mano con `--host 0.0.0.0`; se paró el 2026-10-20 al instalar el servicio (que
@@ -187,14 +194,14 @@ para los campos bit/fecha/float y el SP hace la conversión.
   el nombre público se hacen desde fuera.
 - **Cómo se consulta el servidor** (desde el 2026-10-19): el proyecto se termina desde el repo local y Claude no
   trabaja en el servidor. Claude entrega queries de solo lectura; el responsable las corre como `sa` en SSMS y pega el
-  resultado en el chat. La cuenta de Windows `OPERACIONES-WEB\OPCWEB` no tiene login en SQL, y `briefing_app` solo lee
+  resultado en el chat. La cuenta de Windows `OPERACIONES-WEB\OPCWEB` no tiene login en SQL, y `rebajasreq_app` solo lee
   `AppCargas`, `AppUsuarios` y la staging de prueba.
 
 **Decisiones tomadas** (2026-10-16, pedidas por el responsable):
 - La agencia sale de la columna `AGENCIA` del Excel, no del usuario; un archivo puede traer varias; cualquier usuario
   carga cualquier agencia y el historial es común. `AppUsuarios.Agencia` quedó sin uso.
 - Se carga todo tal cual viene el Excel, incluidas `IDPERIODO`, `CANAL` y `Abono`.
-- (2026-10-19) No se modifica REQ mientras Briefing esté en pruebas: su carga de rebajas y Briefing conviven.
+- (2026-10-19) No se modifica REQ mientras rebajasREQ esté en pruebas: su carga de rebajas y rebajasREQ conviven.
 
 - (2026-10-19) El proyecto se termina desde el repo local; las consultas a la BD del servidor las corre el responsable.
 - (2026-10-19) Preguntas de `preguntas_req.md`: se adoptan las recomendaciones, **siempre que no afecten a REQ** (no se
@@ -203,7 +210,7 @@ para los campos bit/fecha/float y el SP hace la conversión.
   - SP real `008` y staging real `007` (objetos nuevos; `Usp_Aplicar_Rebaja` se llama sin cambios);
   - el SP descarta `IDPERIODO`/`CANAL`/`Abono`, usa un `LoteId` por carga y guarda los datos tal cual, como REQ;
   - cualquier usuario de la app carga cualquier agencia (sin cambios de código);
-  - dominio `briefingreq.duckdns.org` (2026-10-20; antes `briefing.pickupec.duckdns.org`), Let's Encrypt con win-acme solo para Briefing, sitio nuevo de IIS con granja de
+  - dominio `rebajasreq.duckdns.org` (2026-11-26; antes `briefing.pickupec.duckdns.org` y `briefingreq.duckdns.org`), Let's Encrypt con win-acme solo para rebajasREQ, sitio nuevo de IIS con granja de
     ARR propia (el timeout global de ARR no se toca) y acceso público con el límite de login.
 
   Las mejoras a `Usp_Aplicar_Rebaja`, agregar columnas al destino y renovar el certificado de REQ quedan fuera.
@@ -213,7 +220,7 @@ escritos, pero sin ejecutar. Lo que falta, en orden y con quién lo hace, está 
 [despliegue.md](despliegue.md) (etapas 1 a 6); las decisiones, en [preguntas_req.md](preguntas_req.md).
 La etapa 1 (desde local) está hecha: [resumen_req.md](resumen_req.md) para REQ y [guia_servidor.md](guia_servidor.md)
 con los comandos del servidor. Hosting (2026-10-20): en modo prueba está terminado (etapa 4 y pasos 5.0 a 5.3).
-Briefing responde en `https://briefingreq.duckdns.org` y la carga de prueba dio OK. Sigue pendiente pasarle el resumen a REQ, acordar la ventana y hacer
+rebajasREQ responde en `https://rebajasreq.duckdns.org` y la carga de prueba dio OK. Sigue pendiente pasarle el resumen a REQ, acordar la ventana y hacer
 el respaldo completo de la BD (paso 3.1 de la guía).
 
 **Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba

@@ -1,4 +1,4 @@
--- SOLO LECTURA. Monitoreo de cargas de Briefing (paso 6.5): lo corre el responsable en SSMS. Lo normal es que las
+-- SOLO LECTURA. Monitoreo de cargas de rebajasREQ (paso 6.5): lo corre el responsable en SSMS. Lo normal es que las
 -- dos primeras consultas salgan vacías.
 
 USE [Asignacion_Retiro_eq];

@@ -1,4 +1,4 @@
--- Usuarios de la aplicación briefingREQ
+-- Usuarios de la aplicación rebajasREQ
 IF OBJECT_ID('dbo.AppUsuarios', 'U') IS NULL
 CREATE TABLE dbo.AppUsuarios (
     Id           INT IDENTITY(1,1) PRIMARY KEY,

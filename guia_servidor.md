@@ -4,33 +4,164 @@ Comandos para el responsable en `OPERACIONES-WEB`, en orden. SQL en SSMS como `s
 administrador**. Lo que pide pegar el resultado se pega en el chat para revisarlo. Nada de esto modifica objetos,
 código ni configuración de REQ.
 
+## Paso R — Renombrar a rebajasREQ (hacer primero)
+El 2026-11-26 la app pasó de llamarse **Briefing** a **rebajasREQ**. El repo ya usa los nombres nuevos. En el
+servidor todavía están los viejos, montados el 2026-10-20: servicio `briefingREQ`, carpeta `C:\apps\briefingREQ`,
+sitio/pool/granja `briefing`, `C:\win-acme-briefing`, login `briefing_app`, tablas `Briefing_Prueba_*` y dominio
+`briefingreq.duckdns.org`. Este paso los cambia. La app queda caída unos 30 min. Pegar los comandos **de a uno**.
+
+| Viejo | Nuevo |
+|---|---|
+| `briefingreq.duckdns.org` | `rebajasreq.duckdns.org` |
+| servicio `briefingREQ`, carpeta `C:\apps\briefingREQ` | servicio `rebajasREQ`, carpeta `C:\apps\rebajasREQ` |
+| sitio, pool y granja `briefing`, `C:\inetpub\briefing` | `rebajasreq`, `C:\inetpub\rebajasreq` |
+| `C:\win-acme-briefing`, `C:\ProgramData\win-acme-briefing` | `C:\win-acme-rebajasreq`, `C:\ProgramData\win-acme-rebajasreq` |
+| login `briefing_app` | login `rebajasreq_app` (clave nueva) |
+| `Briefing_Prueba_Staging`, `Briefing_Prueba_Destino`, `sp_Briefing_Prueba` | `RebajasREQ_Prueba_*`, `sp_RebajasREQ_Prueba` |
+| tarea «Briefing limpiar logs», `logs\briefing.log` | «rebajasREQ limpiar logs», `logs\rebajasreq.log` |
+
+**R.1 DuckDNS**: en duckdns.org (cuenta del responsable), crear `rebajasreq` con IP `190.56.16.75`.
+
+**R.2 Parar lo viejo** (PowerShell como administrador):
+```powershell
+git -C C:\apps\briefingREQ pull   # trae los scripts nuevos (GitHub redirige el nombre viejo del repo)
+C:\nssm\nssm.exe stop briefingREQ
+C:\nssm\nssm.exe remove briefingREQ confirm
+schtasks /Delete /TN "Briefing limpiar logs" /F
+```
+
+**R.3 Base de datos** (SSMS como `sa`, con el servicio ya parado), en este orden:
+1. `backend\sql\010_renombrar_a_rebajasreq.sql`: renombra las tablas de prueba y borra el SP, el usuario y el login viejos.
+   Los scripts están en `C:\apps\briefingREQ\backend\sql` (traídos con el `git pull` del R.2). La última consulta debe mostrar solo objetos `RebajasREQ_*` y,
+   en principals, nada todavía.
+2. `backend\sql\pruebas\005_prueba_remoto.sql`: crea `dbo.sp_RebajasREQ_Prueba` (las tablas ya existen y se saltan).
+3. `backend\sql\000_login_rebajasreq_app.sql`, con una **clave nueva** en lugar de `CAMBIA_ESTA_CLAVE` (en una copia
+   que no se commitea). Solo deben quedar «Pendiente» los objetos reales `007` y `008`.
+
+**R.4 Carpeta, repo y build**
+```powershell
+Move-Item C:\apps\briefingREQ C:\apps\rebajasREQ
+cd C:\apps\rebajasREQ
+git remote set-url origin https://github.com/rafatroarauz/rebajasREQ.git
+git fetch
+Remove-Item backend\.venv -Recurse -Force
+C:\Python313\python.exe -m venv backend\.venv
+backend\.venv\Scripts\python -m pip install -r backend\requirements.txt
+npm run build
+Remove-Item logs\briefing*.log
+```
+Si `git` dice `dubious ownership`, correr `git config --global --add safe.directory C:/apps/rebajasREQ` y repetir.
+El venv se recrea porque guarda la ruta de la carpeta.
+
+**R.5 `.env.production`**: login, objetos de prueba y dominio nuevos.
+```powershell
+$envf = "C:\apps\rebajasREQ\backend\.env.production"
+$c = (Get-Content $envf) -replace '^DB_USER=.*', 'DB_USER=rebajasreq_app' -replace '^STAGING_TABLA=.*', 'STAGING_TABLA=dbo.RebajasREQ_Prueba_Staging' -replace '^SP_RETIRO=.*', 'SP_RETIRO=dbo.sp_RebajasREQ_Prueba' -replace '^FRONTEND_ORIGIN=.*', 'FRONTEND_ORIGIN=https://rebajasreq.duckdns.org'
+[IO.File]::WriteAllLines($envf, [string[]]$c)
+notepad $envf   # DB_PASSWORD = la clave nueva del R.3; guardar y cerrar
+Select-String $envf -Pattern '^(DB_USER|STAGING_TABLA|SP_RETIRO|FRONTEND_ORIGIN)='
+```
+
+**R.6 Servicio y limpieza de logs**
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\apps\rebajasREQ\scripts\servicio_nssm.ps1 -Nssm C:\nssm\nssm.exe
+schtasks /Create /TN "rebajasREQ limpiar logs" /SC DAILY /ST 03:00 /RU SYSTEM /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\rebajasREQ\scripts\limpiar_logs.ps1 -Dias 30"
+```
+Debe terminar con `/api/health -> 200 {"ok":true}`. Si no, revisar `C:\apps\rebajasREQ\logs\rebajasreq.log`.
+
+**R.7 Sitio de IIS y granja nuevos, y quitar los viejos**
+```powershell
+$ac = "$env:windir\system32\inetsrv\appcmd.exe"
+New-Item -ItemType Directory -Force C:\inetpub\rebajasreq | Out-Null
+Copy-Item C:\apps\rebajasREQ\deploy\iis\web.config C:\inetpub\rebajasreq\
+& $ac set config -section:webFarms /+"[name='rebajasreq']" /commit:apphost
+& $ac set config -section:webFarms /+"[name='rebajasreq'].[address='127.0.0.1']" /commit:apphost
+& $ac set config -section:webFarms /"[name='rebajasreq'].[address='127.0.0.1'].applicationRequestRouting.httpPort:8001" /commit:apphost
+& $ac set config -section:webFarms /"[name='rebajasreq'].applicationRequestRouting.protocol.timeout:00:05:00" /commit:apphost
+& $ac add apppool /name:rebajasreq /managedRuntimeVersion:""
+& $ac add site /name:rebajasreq /physicalPath:C:\inetpub\rebajasreq /bindings:"http/*:80:rebajasreq.duckdns.org"
+& $ac set app "rebajasreq/" /applicationPool:rebajasreq
+& $ac delete site briefing
+& $ac delete apppool briefing
+& $ac set config -section:webFarms /-"[name='briefing']" /commit:apphost
+Remove-Item C:\inetpub\briefing -Recurse -Force
+& $ac list site
+```
+Debe quedar el `Default Web Site` de REQ igual y el sitio `rebajasreq` con el binding http.
+
+**R.8 Certificado nuevo y quitar la renovación vieja.** Igual que el 5.2, con otra copia de win-acme. La cuenta ACME
+es nueva: `<correo>` es un correo real del responsable (Let's Encrypt avisa ahí si una renovación falla).
+```powershell
+Copy-Item C:\win-acme-briefing C:\win-acme-rebajasreq -Recurse
+cd C:\win-acme-rebajasreq
+$cfg = (Get-Content settings.json -Raw) -replace '"ClientName":\s*"win-acme-briefing"', '"ClientName": "win-acme-rebajasreq"'
+[IO.File]::WriteAllText("C:\win-acme-rebajasreq\settings.json", $cfg)
+Select-String settings.json -Pattern 'ClientName|ConfigurationPath|AllowDnsSubstitution' | ForEach-Object Line
+New-Item -ItemType Directory -Force C:\ProgramData\win-acme-rebajasreq | Out-Null
+$tok = "C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt"
+Copy-Item C:\ProgramData\win-acme-briefing\duckdns_token.txt $tok
+icacls $tok /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"
+$dom = "rebajasreq.duckdns.org"
+$dns = "C:\apps\rebajasREQ\scripts\duckdns_txt.ps1"
+powershell -ExecutionPolicy Bypass -File $dns create $dom "_acme-challenge.$dom" prueba-rebajasreq
+nslookup -type=TXT "_acme-challenge.$dom" 8.8.8.8
+powershell -ExecutionPolicy Bypass -File $dns delete $dom "_acme-challenge.$dom" prueba-rebajasreq
+$id = & $ac list site rebajasreq /text:id
+$a = @("--source", "iis", "--siteid", $id, "--host", $dom)
+$a += @("--validationmode", "dns-01", "--validation", "script")
+$a += @("--dnsscript", $dns, "--installation", "iis", "--accepttos", "--emailaddress", "<correo>")
+.\wacs.exe @a
+.\wacs.exe --setuptaskscheduler
+```
+Si la primera línea de salida de `wacs.exe` no dice `win-acme-rebajasreq`, parar. Con el certificado ya emitido,
+quitar lo viejo:
+```powershell
+Get-ScheduledTask | Where-Object TaskName -like "win-acme-briefing*" | Unregister-ScheduledTask -Confirm:$false
+Remove-Item C:\win-acme-briefing, C:\ProgramData\win-acme-briefing -Recurse -Force
+Get-ChildItem Cert:\LocalMachine\WebHosting | Where-Object Subject -like "*briefingreq*" | Remove-Item
+Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State   # solo win-acme-rebajasreq
+& $ac list site rebajasreq   # http y https de rebajasreq.duckdns.org
+```
+
+**R.9 Verificación desde fuera** (otro equipo o un celular con datos):
+```powershell
+curl.exe -sI http://rebajasreq.duckdns.org/            # 301 hacia https
+curl.exe -s https://rebajasreq.duckdns.org/api/health  # {"ok":true}
+curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue respondiendo como antes
+```
+Entrar a `https://rebajasreq.duckdns.org` con `prueba` y cargar `Book1.xlsx`: el historial anterior sigue y la carga
+nueva da OK. Pegar el resultado en el chat.
+
+**R.10 Restos**: en duckdns.org borrar `briefingreq`. Borrar también `C:\briefREQ`, la prueba vieja, que ya no
+arranca y guarda en su `.env` la clave del login borrado.
+
 ## Montar el hosting ya, en modo prueba (no espera a REQ)
 El hosting (servicio + IIS + HTTPS) no depende de la etapa 3. Se monta ahora apuntando a los objetos
-`Briefing_Prueba_*`, que ya existen y no tocan REQ:
+`RebajasREQ_Prueba_*`, que ya existen y no tocan REQ:
 1. Hacer los pasos **4.1 a 4.6**. En el 4.3 cambiar estas líneas por los valores de prueba:
    ```
-   STAGING_TABLA=dbo.Briefing_Prueba_Staging
-   SP_RETIRO=dbo.sp_Briefing_Prueba
+   STAGING_TABLA=dbo.RebajasREQ_Prueba_Staging
+   SP_RETIRO=dbo.sp_RebajasREQ_Prueba
    SP_RETIRO_PARAM_ARCHIVO=
    SP_RETIRO_PARAM_USUARIO=
    ```
-   `DB_PASSWORD` es la clave actual de `briefing_app` (la del `backend\.env` de la prueba en
+   `DB_PASSWORD` es la clave actual de `rebajasreq_app` (la del `backend\.env` de la prueba en
    `C:\briefREQ\briefingREQ-main`). Copiar también su `DB_TRUST_SERVER_CERTIFICATE`.
 2. Hacer los pasos **5.1 y 5.2**, y probar como en «Verificación» del 5.2.
-3. Entrar a `https://briefingreq.duckdns.org` con el usuario `prueba` y cargar `Book1.xlsx`. El historial debe
+3. Entrar a `https://rebajasreq.duckdns.org` con el usuario `prueba` y cargar `Book1.xlsx`. El historial debe
    mostrar OK.
 
 No hacer el **3.4** todavía: quita los permisos de prueba que la app usa en este modo.
 
 **Pasar a los objetos reales** (después de los pasos 3.1 a 3.3, con el OK de REQ): en `backend\.env.production`
 volver esas cuatro líneas a los valores de `backend\.env.production.example`:
-- `STAGING_TABLA=dbo.Briefing_Staging_Rebaja`;
-- `SP_RETIRO=dbo.sp_Briefing_Aplicar_Rebaja`;
+- `STAGING_TABLA=dbo.RebajasREQ_Staging_Rebaja`;
+- `SP_RETIRO=dbo.sp_RebajasREQ_Aplicar_Rebaja`;
 - `SP_RETIRO_PARAM_ARCHIVO=@Archivo`;
 - `SP_RETIRO_PARAM_USUARIO=@Usuario`.
 
 Después hacer el 3.4, poner la clave nueva en `DB_PASSWORD` y reiniciar con
-`C:\nssm\nssm.exe restart briefingREQ`.
+`C:\nssm\nssm.exe restart rebajasREQ`.
 
 ## Etapa 3 — Base de datos (en la ventana acordada con REQ)
 
@@ -49,10 +180,10 @@ RESTORE VERIFYONLY FROM DISK = N'<carpeta>\Asignacion_Retiro_eq_20261020_full.ba
 Copiar el `.bak` fuera del servidor.
 
 **3.2 Objetos reales**: ejecutar en orden `backend\sql\007_staging_real.sql`, `backend\sql\008_sp_real.sql` y
-`backend\sql\000_login_briefing_app.sql`. Antes de correr el `000`, cambiar en la copia local `CAMBIA_ESTA_CLAVE` por
+`backend\sql\000_login_rebajasreq_app.sql`. Antes de correr el `000`, cambiar en la copia local `CAMBIA_ESTA_CLAVE` por
 la clave actual. Esa copia no se commitea. Ya no debe imprimir ningún «Pendiente».
 
-**3.3 Prueba controlada**. Antes, subir a Briefing (modo prueba, usuario `prueba`) el **último Excel que REQ cargó
+**3.3 Prueba controlada**. Antes, subir a rebajasREQ (modo prueba, usuario `prueba`) el **último Excel que REQ cargó
 para SMART LEGAL**. Al 2026-10-20 es `SMART LEGAL_Rebaja_Retiro_equipos_20261019.xlsx`; `Book1.xlsx` ya no coincide.
 Si REQ vuelve a cargar la agencia, el `009` se detiene en el paso 0 y hay que subir el Excel nuevo.
 Después, ejecutar `backend\sql\pruebas\009_prueba_controlada.sql` **antes** del `006`. El script
@@ -65,9 +196,9 @@ Si sale mal, la reversa está comentada al final del script.
 
 **3.4 Clave y permisos de prueba**
 ```sql
-ALTER LOGIN [briefing_app] WITH PASSWORD = N'<clave nueva>';
-REVOKE SELECT, INSERT, DELETE ON dbo.Briefing_Prueba_Staging FROM [briefing_app];
-REVOKE EXECUTE ON dbo.sp_Briefing_Prueba FROM [briefing_app];
+ALTER LOGIN [rebajasreq_app] WITH PASSWORD = N'<clave nueva>';
+REVOKE SELECT, INSERT, DELETE ON dbo.RebajasREQ_Prueba_Staging FROM [rebajasreq_app];
+REVOKE EXECUTE ON dbo.sp_RebajasREQ_Prueba FROM [rebajasreq_app];
 ```
 La clave nueva va solo en `backend\.env.production` (paso 4.3).
 
@@ -76,7 +207,7 @@ La clave nueva va solo en `backend\.env.production` (paso 4.3).
 **4.1 Carpeta y repo**
 ```powershell
 New-Item -ItemType Directory -Force C:\apps | Out-Null
-git clone https://github.com/rafatroarauz/briefingREQ.git C:\apps\briefingREQ
+git clone https://github.com/rafatroarauz/rebajasREQ.git C:\apps\rebajasREQ
 ```
 
 **4.2 Python para todos los usuarios, venv y build.** Python 3.13.14 (la versión de la prueba) desde el paquete
@@ -90,10 +221,10 @@ Expand-Archive $env:TEMP\python.zip $env:TEMP\python-nuget -Force
 Copy-Item $env:TEMP\python-nuget\tools C:\Python313 -Recurse
 icacls C:\Python313 /grant "NT AUTHORITY\LocalService:(OI)(CI)RX"
 C:\Python313\python.exe --version   # Python 3.13.14
-cd C:\apps\briefingREQ\backend
+cd C:\apps\rebajasREQ\backend
 C:\Python313\python.exe -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-cd C:\apps\briefingREQ
+cd C:\apps\rebajasREQ
 npm run install:all
 npm run build
 ```
@@ -107,7 +238,7 @@ notepad backend\.env.production
 Completar estos valores:
 - `JWT_SECRET`: el que imprimió el comando de arriba;
 - `DB_PASSWORD`: la clave del paso 3.4;
-- `FRONTEND_ORIGIN=https://briefingreq.duckdns.org`.
+- `FRONTEND_ORIGIN=https://rebajasreq.duckdns.org`.
 
 Lo demás ya trae los objetos reales y `SP_TIMEOUT_SECONDS=300`. Si SQL Server no tiene un certificado válido,
 poner `DB_TRUST_SERVER_CERTIFICATE=yes` (la prueba ya conectaba así). No copiar el `.env` de pruebas.
@@ -122,13 +253,13 @@ Get-NetTCPConnection -LocalPort 8001 -State Listen | ForEach-Object { Stop-Proce
 `https://web.archive.org/web/2024id_/https://nssm.cc/release/nssm-2.24.zip`
 (SHA-256 `727D1E42275C605E0F04ABA98095C38A8E1E46DEF453CDFFCE42869428AA6743`).
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\apps\briefingREQ\scripts\servicio_nssm.ps1 -Carpeta C:\apps\briefingREQ -Nssm C:\nssm\nssm.exe
+powershell -ExecutionPolicy Bypass -File C:\apps\rebajasREQ\scripts\servicio_nssm.ps1 -Carpeta C:\apps\rebajasREQ -Nssm C:\nssm\nssm.exe
 ```
-Debe terminar con `/api/health -> 200 {"ok":true}`. Si no, revisar `C:\apps\briefingREQ\logs\briefing.log`.
+Debe terminar con `/api/health -> 200 {"ok":true}`. Si no, revisar `C:\apps\rebajasREQ\logs\rebajasreq.log`.
 
 **4.6 Limpieza diaria de logs**
 ```powershell
-schtasks /Create /TN "Briefing limpiar logs" /SC DAILY /ST 03:00 /RU SYSTEM /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\briefingREQ\scripts\limpiar_logs.ps1 -Dias 30"
+schtasks /Create /TN "rebajasREQ limpiar logs" /SC DAILY /ST 03:00 /RU SYSTEM /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\rebajasREQ\scripts\limpiar_logs.ps1 -Dias 30"
 ```
 
 ## Etapa 5 — Dominio y HTTPS
@@ -145,36 +276,36 @@ Get-ChildItem C:\win-acme -Filter settings*.json | Select-Object Name
 Select-String C:\win-acme\settings.json -Pattern 'ClientName|ConfigurationPath'
 ```
 Resultado del 2026-10-20: sin reglas globales ni granjas; REQ tiene `http/*:80:`, `https/*:443:` y
-`https/*:443:pickupec.duckdns.org` (los bindings con host de Briefing tienen prioridad sobre los comodines); no hay
+`https/*:443:pickupec.duckdns.org` (los bindings con host de rebajasREQ tienen prioridad sobre los comodines); no hay
 renovaciones en `C:\ProgramData\win-acme` ni tareas `win-acme*`.
 
 Qué se busca:
 - **Reglas globales de rewrite** (`globalRules`): se aplican a todos los sitios **antes** que las del sitio. Si REQ
-  tiene una sin condición de `{HTTP_HOST}`, mandaría el tráfico de Briefing a REQ: no seguir hasta revisarla.
+  tiene una sin condición de `{HTTP_HOST}`, mandaría el tráfico de rebajasREQ a REQ: no seguir hasta revisarla.
 - **Renovaciones de win-acme**: si ya existe la de `pickupec.duckdns.org`, una tarea de renovación de esa instalación
-  renovaría también el certificado de REQ y le cambiaría el binding. Por eso Briefing usa su propia copia de win-acme
+  renovaría también el certificado de REQ y le cambiaría el binding. Por eso rebajasREQ usa su propia copia de win-acme
   (paso 5.2).
 
 **5.1 Sitio de IIS y granja de ARR.** Se hace por `appcmd` para que IIS no ofrezca la regla global de la granja.
 ```powershell
 $ac = "$env:windir\system32\inetsrv\appcmd.exe"
-New-Item -ItemType Directory -Force C:\inetpub\briefing | Out-Null
-Copy-Item C:\apps\briefingREQ\deploy\iis\web.config C:\inetpub\briefing\
-& $ac set config -section:webFarms /+"[name='briefing']" /commit:apphost
-& $ac set config -section:webFarms /+"[name='briefing'].[address='127.0.0.1']" /commit:apphost
-& $ac set config -section:webFarms /"[name='briefing'].[address='127.0.0.1'].applicationRequestRouting.httpPort:8001" /commit:apphost
-& $ac set config -section:webFarms /"[name='briefing'].applicationRequestRouting.protocol.timeout:00:05:00" /commit:apphost
-& $ac add apppool /name:briefing /managedRuntimeVersion:""
-& $ac add site /name:briefing /physicalPath:C:\inetpub\briefing /bindings:"http/*:80:briefingreq.duckdns.org"
-& $ac set app "briefing/" /applicationPool:briefing
-& $ac list site briefing   # anotar el id del sitio para el paso 5.2
+New-Item -ItemType Directory -Force C:\inetpub\rebajasreq | Out-Null
+Copy-Item C:\apps\rebajasREQ\deploy\iis\web.config C:\inetpub\rebajasreq\
+& $ac set config -section:webFarms /+"[name='rebajasreq']" /commit:apphost
+& $ac set config -section:webFarms /+"[name='rebajasreq'].[address='127.0.0.1']" /commit:apphost
+& $ac set config -section:webFarms /"[name='rebajasreq'].[address='127.0.0.1'].applicationRequestRouting.httpPort:8001" /commit:apphost
+& $ac set config -section:webFarms /"[name='rebajasreq'].applicationRequestRouting.protocol.timeout:00:05:00" /commit:apphost
+& $ac add apppool /name:rebajasreq /managedRuntimeVersion:""
+& $ac add site /name:rebajasreq /physicalPath:C:\inetpub\rebajasreq /bindings:"http/*:80:rebajasreq.duckdns.org"
+& $ac set app "rebajasreq/" /applicationPool:rebajasreq
+& $ac list site rebajasreq   # anotar el id del sitio para el paso 5.2
 ```
-Probar `http://briefingreq.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
+Probar `http://rebajasreq.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
 lo esperado hasta el 5.2.
 
 **5.2 Certificado con win-acme y renovación** (hecho el 2026-10-20). Copia propia de win-acme con otro
-`ClientName`: guarda sus renovaciones en `C:\ProgramData\win-acme-briefing` y su tarea programada se llama
-`win-acme-briefing renew (...)`, así que solo renueva Briefing. `ConfigurationPath` tiene que quedar en `null` o vacío
+`ClientName`: guarda sus renovaciones en `C:\ProgramData\win-acme-rebajasreq` y su tarea programada se llama
+`win-acme-rebajasreq renew (...)`, así que solo renueva rebajasREQ. `ConfigurationPath` tiene que quedar en `null` o vacío
 (en `C:\win-acme` está en `null`, revisado el 2026-10-20): si la copia trae una ruta, seguiría usando la carpeta de REQ.
 La instalación `C:\win-acme` de REQ no se usa ni se toca.
 
@@ -183,8 +314,8 @@ La instalación `C:\win-acme` de REQ no se usa ni se toca.
   responde desde América y España; desde el resto da timeout (comprobado con check-host.net). Por DNS, Let's Encrypt
   consulta a DuckDNS y no llega al servidor.
 - **Cambio de nombre.** El TXT tiene que publicarse con el token de la cuenta de DuckDNS dueña del dominio, y
-  `pickupec` no está en la cuenta del responsable. Por eso Briefing pasó de `briefing.pickupec.duckdns.org` a un
-  dominio propio, **`briefingreq.duckdns.org`** (cuenta de DuckDNS del responsable, IP `190.56.16.75`). REQ no se toca.
+  `pickupec` no está en la cuenta del responsable. Por eso la app pasó de `briefing.pickupec.duckdns.org` a un
+  dominio propio, `briefingreq.duckdns.org`, y el 2026-11-26 a **`rebajasreq.duckdns.org`** (cuenta de DuckDNS del responsable, IP `190.56.16.75`). REQ no se toca.
 - **Script.** `scripts\duckdns_txt.ps1` publica y borra el TXT con la API de DuckDNS. El token se guarda solo en el
   servidor, en un archivo que solo leen Administradores y SYSTEM (la tarea de renovación corre como SYSTEM).
 - **Ajuste en `settings.json`.** DuckDNS no responde consultas NS ni CNAME, y win-acme busca un CNAME antes de validar.
@@ -193,102 +324,102 @@ La instalación `C:\win-acme` de REQ no se usa ni se toca.
 Pegar los comandos **de a uno**: las líneas largas se cortan al pegarlas en la consola, y un texto que no es comando
 deja PowerShell esperando con `>>` (salir con Ctrl+C).
 ```powershell
-# 0. En duckdns.org (cuenta del responsable): crear "briefingreq" con IP 190.56.16.75, no la IP del navegador
-$dom = "briefingreq.duckdns.org"
-$dns = "C:\apps\briefingREQ\scripts\duckdns_txt.ps1"
+# 0. En duckdns.org (cuenta del responsable): crear "rebajasreq" con IP 190.56.16.75, no la IP del navegador
+$dom = "rebajasreq.duckdns.org"
+$dns = "C:\apps\rebajasREQ\scripts\duckdns_txt.ps1"
 $ac = "$env:windir\system32\inetsrv\appcmd.exe"
 
 # 1. Copia de win-acme con ClientName propio y sin sustitución de DNS (re-ejecutable)
-if (-not (Test-Path C:\win-acme-briefing)) { Copy-Item C:\win-acme C:\win-acme-briefing -Recurse }
-cd C:\win-acme-briefing
+if (-not (Test-Path C:\win-acme-rebajasreq)) { Copy-Item C:\win-acme C:\win-acme-rebajasreq -Recurse }
+cd C:\win-acme-rebajasreq
 $cfg = Get-Content settings.json -Raw
-$cfg = $cfg -replace '"ClientName":\s*"win-acme"', '"ClientName": "win-acme-briefing"'
+$cfg = $cfg -replace '"ClientName":\s*"win-acme"', '"ClientName": "win-acme-rebajasreq"'
 $cfg = $cfg -replace '"AllowDnsSubstitution":\s*true', '"AllowDnsSubstitution": false'
-[IO.File]::WriteAllText("C:\win-acme-briefing\settings.json", $cfg)
+[IO.File]::WriteAllText("C:\win-acme-rebajasreq\settings.json", $cfg)
 Select-String settings.json -Pattern 'ClientName|ConfigurationPath|AllowDnsSubstitution' | ForEach-Object Line
 
 # 2. Token de DuckDNS: pegarlo en el Bloc de notas, guardar y cerrar; debe dar 8,4,4,4,12
-$tok = "C:\ProgramData\win-acme-briefing\duckdns_token.txt"
+$tok = "C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt"
 notepad $tok
 icacls $tok /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F"
 ((Get-Content $tok -Raw).Trim() -split '-' | ForEach-Object Length) -join ','
 
-# 3. Prueba del script sin Let's Encrypt: create OK, TXT "prueba-briefing", delete OK
-powershell -ExecutionPolicy Bypass -File $dns create $dom "_acme-challenge.$dom" prueba-briefing
+# 3. Prueba del script sin Let's Encrypt: create OK, TXT "prueba-rebajasreq", delete OK
+powershell -ExecutionPolicy Bypass -File $dns create $dom "_acme-challenge.$dom" prueba-rebajasreq
 nslookup -type=TXT "_acme-challenge.$dom" 8.8.8.8
-powershell -ExecutionPolicy Bypass -File $dns delete $dom "_acme-challenge.$dom" prueba-briefing
+powershell -ExecutionPolicy Bypass -File $dns delete $dom "_acme-challenge.$dom" prueba-rebajasreq
 
 # 4. Certificado y renovación (si el paso 3 no dio OK, parar)
-$id = & $ac list site briefing /text:id
+$id = & $ac list site rebajasreq /text:id
 $a = @("--source", "iis", "--siteid", $id, "--host", $dom)
 $a += @("--validationmode", "dns-01", "--validation", "script")
 $a += @("--dnsscript", $dns, "--installation", "iis", "--accepttos")
 .\wacs.exe @a
 .\wacs.exe --setuptaskscheduler
 Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object TaskName, State
-Get-ChildItem C:\ProgramData\win-acme-briefing -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') } | ForEach-Object FullName
-& $ac list site briefing   # http y https de briefingreq.duckdns.org
+Get-ChildItem C:\ProgramData\win-acme-rebajasreq -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') } | ForEach-Object FullName
+& $ac list site rebajasreq   # http y https de rebajasreq.duckdns.org
 ```
-La cuenta ACME de `win-acme-briefing` ya existe (2026-10-20, con el correo del responsable). En una instalación nueva
+La cuenta ACME de `win-acme-rebajasreq` ya existe (2026-10-20, con el correo del responsable). En una instalación nueva
 se agrega `--emailaddress` con un correo real. Si en la primera línea de salida de `wacs.exe` no aparece
-`win-acme-briefing`, parar: está usando la configuración de REQ. win-acme ejecuta el script con `create`/`delete` y el
-nombre y valor del registro, y crea el binding 443 con SNI en el sitio `briefing`. La redirección 80 → 443, HSTS y el
+`win-acme-rebajasreq`, parar: está usando la configuración de REQ. win-acme ejecuta el script con `create`/`delete` y el
+nombre y valor del registro, y crea el binding 443 con SNI en el sitio `rebajasreq`. La redirección 80 → 443, HSTS y el
 límite de subida ya vienen en el `web.config` (pasos 5.2 y 5.3).
 
-Resultado del 2026-10-20: certificado emitido para `briefingreq.duckdns.org` (store `WebHosting`), binding
+Resultado del 2026-10-20 (con los nombres de entonces): certificado emitido para `briefingreq.duckdns.org` (store `WebHosting`), binding
 `https/*:443:briefingreq.duckdns.org` en el sitio `briefing`, renovación guardada (la próxima, después del
-2026-12-14) y tarea `win-acme-briefing renew (...)` en Ready. Desde fuera respondieron http → https, `/api/health` y
+2026-12-14) y tarea `win-acme-rebajasreq renew (...)` en Ready. Desde fuera respondieron http → https, `/api/health` y
 REQ; la carga de `Book1.xlsx` con `prueba` quedó OK.
 
 **Si se cambia el dominio** (como el paso de `briefing.pickupec` a `briefingreq` del 2026-10-20), en el sitio y en la app:
 ```powershell
-& $ac set site /site.name:briefing "/-bindings.[protocol='http',bindingInformation='*:80:<dominio viejo>']"
-& $ac set site /site.name:briefing "/+bindings.[protocol='http',bindingInformation='*:80:$dom']"
-$envf = "C:\apps\briefingREQ\backend\.env.production"
+& $ac set site /site.name:rebajasreq "/-bindings.[protocol='http',bindingInformation='*:80:<dominio viejo>']"
+& $ac set site /site.name:rebajasreq "/+bindings.[protocol='http',bindingInformation='*:80:$dom']"
+$envf = "C:\apps\rebajasREQ\backend\.env.production"
 [IO.File]::WriteAllLines($envf, [string[]]((Get-Content $envf) -replace '^FRONTEND_ORIGIN=.*', "FRONTEND_ORIGIN=https://$dom"))
-C:\nssm\nssm.exe restart briefingREQ
+C:\nssm\nssm.exe restart rebajasREQ
 ```
 Después se repiten los pasos 3 y 4.
 
 **Verificación**. El servidor está detrás de NAT y no llega a su propia IP pública: con el nombre público, `curl` da
 timeout desde el servidor (también con REQ). Estos tres se corren **desde fuera** (otro equipo o un celular con datos).
 Desde el servidor se prueba contra `127.0.0.1`, por ejemplo
-`curl.exe -sI -H "Host: briefingreq.duckdns.org" http://127.0.0.1/` o, para el 443,
-`curl.exe -s --resolve briefingreq.duckdns.org:443:127.0.0.1 https://briefingreq.duckdns.org/api/health`.
+`curl.exe -sI -H "Host: rebajasreq.duckdns.org" http://127.0.0.1/` o, para el 443,
+`curl.exe -s --resolve rebajasreq.duckdns.org:443:127.0.0.1 https://rebajasreq.duckdns.org/api/health`.
 ```powershell
-curl.exe -sI http://briefingreq.duckdns.org/            # 301 hacia https
-curl.exe -s https://briefingreq.duckdns.org/api/health  # {"ok":true}
+curl.exe -sI http://rebajasreq.duckdns.org/            # 301 hacia https
+curl.exe -s https://rebajasreq.duckdns.org/api/health  # {"ok":true}
 curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue respondiendo como antes
 ```
 
 ## Etapa 6 — Puesta en marcha
-1. **6.1** Ejecutar `backend\sql\pruebas\006_limpiar_prueba.sql`. Los objetos `Briefing_Prueba_*` se pueden dejar
+1. **6.1** Ejecutar `backend\sql\pruebas\006_limpiar_prueba.sql`. Los objetos `RebajasREQ_Prueba_*` se pueden dejar
    (no estorban) o borrar más adelante.
 2. **6.2** Usuarios reales:
    ```powershell
-   cd C:\apps\briefingREQ\backend
+   cd C:\apps\rebajasREQ\backend
    $env:ENV_FILE = ".env.production"
    .venv\Scripts\python -m scripts.create_user <usuario>
    ```
    El usuario `prueba` se borra en SSMS (como `sa`) con `DELETE dbo.AppUsuarios WHERE Username = N'prueba';`.
    Su historial queda en `AppCargas`.
-3. **6.3** Prueba de humo en `https://briefingreq.duckdns.org`: login → vista previa → carga → historial OK.
+3. **6.3** Prueba de humo en `https://rebajasreq.duckdns.org`: login → vista previa → carga → historial OK.
 4. **6.4** Piloto con SMART LEGAL (que esa agencia no cargue por REQ mientras dure) y después
    `backend\sql\consultas\revision_piloto.sql`. Pegar el resultado.
 5. **6.5** Monitoreo:
    - `backend\sql\consultas\monitoreo_cargas.sql` a diario la primera semana;
-   - `logs\briefing.log` las primeras 24 h;
+   - `logs\rebajasreq.log` las primeras 24 h;
    - tarea que avise si `/api/health` no da 200:
    ```powershell
-   schtasks /Create /TN "Briefing health" /SC MINUTE /MO 5 /RU SYSTEM /F /TR "powershell -NoProfile -Command \"try { Invoke-WebRequest http://127.0.0.1:8001/api/health -UseBasicParsing -TimeoutSec 10 | Out-Null } catch { Write-EventLog -LogName Application -Source 'Briefing REQ' -EventId 1 -EntryType Error -Message 'Briefing no responde en /api/health' }\""
-   New-EventLog -LogName Application -Source "Briefing REQ"   # una sola vez, antes de la tarea
+   schtasks /Create /TN "rebajasREQ health" /SC MINUTE /MO 5 /RU SYSTEM /F /TR "powershell -NoProfile -Command \"try { Invoke-WebRequest http://127.0.0.1:8001/api/health -UseBasicParsing -TimeoutSec 10 | Out-Null } catch { Write-EventLog -LogName Application -Source 'rebajasREQ' -EventId 1 -EntryType Error -Message 'rebajasREQ no responde en /api/health' }\""
+   New-EventLog -LogName Application -Source "rebajasREQ"   # una sola vez, antes de la tarea
    ```
 
 ## Reversa
-- **App**: `C:\nssm\nssm.exe stop briefingREQ` deja Briefing sin efecto. El sitio de IIS se puede parar con
-  `appcmd stop site briefing`. Ninguno de los dos toca REQ.
+- **App**: `C:\nssm\nssm.exe stop rebajasREQ` deja rebajasREQ sin efecto. El sitio de IIS se puede parar con
+  `appcmd stop site rebajasreq`. Ninguno de los dos toca REQ.
 - **Piloto**: SMART LEGAL vuelve a cargar su último Excel por REQ. La carga de REQ reemplaza la agencia completa y
   reaplica `Usp_Aplicar_Rebaja`, así que no hace falta SQL.
-- **Prueba controlada (`009`)**: reversa comentada al final del script, desde `Briefing_Prueba_Respaldo_*`.
+- **Prueba controlada (`009`)**: reversa comentada al final del script, desde `RebajasREQ_Prueba_Respaldo_*`.
 - **Último recurso**: restaurar el `.bak` del 3.1 **con otro nombre** (`RESTORE DATABASE [Asignacion_Retiro_eq_resp]
   ... WITH MOVE ...`) y copiar desde ahí las tablas afectadas, con REQ. Nunca restaurar sobre la BD en uso.

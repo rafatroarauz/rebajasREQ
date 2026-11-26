@@ -42,7 +42,7 @@ def conexion(monkeypatch):
 
 
 @pytest.mark.parametrize("agencia, archivo, usuario, sql, params", [
-    ("@Agencia", "", "", "EXEC dbo.sp_Retiro @Agencia = ?", ("SMART LEGAL",)),  # como sp_Briefing_Prueba
+    ("@Agencia", "", "", "EXEC dbo.sp_Retiro @Agencia = ?", ("SMART LEGAL",)),  # como sp_RebajasREQ_Prueba
     ("@Agencia", "@Archivo", "@Usuario", "EXEC dbo.sp_Retiro @Agencia = ?, @Archivo = ?, @Usuario = ?",
      ("SMART LEGAL", "rebajas.xlsx", "ana")),
     ("", "", "", "EXEC dbo.sp_Retiro ", ()),

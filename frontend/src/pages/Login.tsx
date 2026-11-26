@@ -32,7 +32,7 @@ export function Login() {
       <div className="flex w-full max-w-sm flex-col gap-6">
         <div className="flex items-center gap-2 self-center font-semibold">
           <PackageCheckIcon className="size-5" />
-          briefingREQ
+          rebajasREQ
         </div>
         <Card>
           <CardHeader>

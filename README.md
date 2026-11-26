@@ -1,4 +1,7 @@
-# briefingREQ
+# rebajasREQ
+
+> Hasta el 2026-11-26 se llamó **Briefing** (`briefingREQ`). El cambio de nombre en el servidor es el paso R de
+> [guia_servidor.md](guia_servidor.md).
 
 Las **agencias suben el Excel con sus rebajas actualizadas**; los datos caen en una tabla de staging de SQL Server, se
 ejecuta un SP y este actualiza la base de **otra aplicación que usan las agencias**, para que tenga la información al día.
@@ -40,16 +43,17 @@ cp backend/.env.example backend/.env      # BD, STAGING_TABLA, SP_RETIRO, JWT_SE
 # en la base, en orden: backend/sql/001_usuarios.sql, 002_bitacora_carga.sql, 004_agencia.sql
 # Los scripts de prueba viven aparte, en backend/sql/pruebas/ (NUNCA en producción):
 #   003_prueba_local.sql: SOLO para una base local (hace DROP: recrea staging y un SP de ejemplo).
-#   005_prueba_remoto.sql: staging, destino y SP de prueba en la BD de REQ (objetos Briefing_Prueba_*, re-ejecutable).
+#   005_prueba_remoto.sql: staging, destino y SP de prueba en la BD de REQ (objetos RebajasREQ_Prueba_*, re-ejecutable).
 #   006_limpiar_prueba.sql: vacía los datos de la prueba.
 #   009_prueba_controlada.sql: prueba el SP real con una agencia y compara contra un respaldo (ESCRIBE en tablas de
 #     REQ vía el SP; solo en una ventana acordada y con respaldo de la BD).
 # Producción (borradores, a confirmar con REQ; solo con respaldo previo):
-#   007_staging_real.sql: dbo.Briefing_Staging_Rebaja (copia de la staging de prueba).
-#   008_sp_real.sql: dbo.sp_Briefing_Aplicar_Rebaja (DELETE de la agencia + INSERT en Tbl_Rebaja_Retiro_Equipos con un
+#   007_staging_real.sql: dbo.RebajasREQ_Staging_Rebaja (copia de la staging de prueba).
+#   008_sp_real.sql: dbo.sp_RebajasREQ_Aplicar_Rebaja (DELETE de la agencia + INSERT en Tbl_Rebaja_Retiro_Equipos con un
 #     LoteId por carga, archivo y usuario + EXEC Usp_Aplicar_Rebaja, todo en una transacción).
+# 010_renombrar_a_rebajasreq.sql: una sola vez, paso R (renombra los objetos Briefing_* y borra el login briefing_app).
 # Consultas de solo lectura para el servidor: backend/sql/consultas/ (revisión del piloto y monitoreo de AppCargas).
-# 000_login_briefing_app.sql crea el login de mínimo privilegio; se ejecuta antes y después de crear los objetos.
+# 000_login_rebajasreq_app.sql crea el login de mínimo privilegio; se ejecuta antes y después de crear los objetos.
 # Los scripts los ejecuta un admin; la app corre con el login de la 000.
 cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt
 .venv/Scripts/python -m scripts.create_user <usuario>
@@ -61,10 +65,10 @@ Producción: `npm run build && npm start`. FastAPI sirve el front en `127.0.0.1:
 HTTPS), con `ENV_FILE=.env.production` creado desde `backend/.env.production.example` y `APP_ENV=production`. En ese
 modo no se publican `/docs` ni `/openapi.json`, y la app no arranca si `COOKIE_SECURE=false` o si `JWT_SECRET` es débil.
 En el servidor corre como servicio de Windows: `scripts/servicio_nssm.ps1` lo instala con NSSM, con un solo worker en
-`127.0.0.1:8001` y la cuenta `LocalService`. El log, con fecha en cada línea, va a `logs/briefing.log` y NSSM lo rota a
+`127.0.0.1:8001` y la cuenta `LocalService`. El log, con fecha en cada línea, va a `logs/rebajasreq.log` y NSSM lo rota a
 los 10 MB; `scripts/limpiar_logs.ps1` borra los rotados viejos. Requisitos en la cabecera del script; el venv tiene
 que usar un Python instalado para todos los usuarios. IIS: sitio propio con `deploy/iis/web.config` (granja de ARR
-`briefing`, 80 → 443, HSTS). Comandos paso a paso en [guia_servidor.md](guia_servidor.md).
+`rebajasreq`, 80 → 443, HSTS). Comandos paso a paso en [guia_servidor.md](guia_servidor.md).
 
 - **Monitoreo**: `GET /api/health` es público y no devuelve datos. Responde 200 `{"ok": true}` si llega a la BD y 503 si no.
 - **Login**: después de `LOGIN_MAX_INTENTOS` fallos (5) por usuario + IP en `LOGIN_BLOQUEO_MIN` minutos (15) responde

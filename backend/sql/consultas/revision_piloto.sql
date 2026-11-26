@@ -6,7 +6,7 @@ GO
 SET NOCOUNT ON;
 DECLARE @Agencia NVARCHAR(100) = N'SMART LEGAL';
 
--- 1) Carga vigente de la agencia en el destino: debe ser UNA carga de Briefing (un LoteId, archivo y usuario de la
+-- 1) Carga vigente de la agencia en el destino: debe ser UNA carga de rebajasREQ (un LoteId, archivo y usuario de la
 --    app, FilaNumero desde 2). Si aparece una carga de REQ posterior, la agencia se cargó por las dos vías.
 SELECT LoteId, ArchivoOrigen, CargadoPorUsuario, MIN(Fecha_Carga_UTC) fecha_utc, COUNT(*) filas,
        MIN(FilaNumero) fila_min, MAX(FilaNumero) fila_max,
@@ -16,7 +16,7 @@ FROM dbo.Tbl_Rebaja_Retiro_Equipos
 WHERE AGENCIA = @Agencia
 GROUP BY LoteId, ArchivoOrigen, CargadoPorUsuario;
 
--- 2) Últimas cargas de Briefing de la agencia (bitácora de la app)
+-- 2) Últimas cargas de rebajasREQ de la agencia (bitácora de la app)
 SELECT TOP 10 Id, Usuario, Archivo, Agencia, Filas, Estado, Error, Inicio, Fin, DuracionSpMs
 FROM dbo.AppCargas
 WHERE Agencia LIKE N'%' + @Agencia + N'%'

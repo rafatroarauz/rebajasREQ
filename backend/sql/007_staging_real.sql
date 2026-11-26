@@ -1,8 +1,8 @@
--- BORRADOR (fase 3): staging REAL de Briefing en la BD de REQ. Propuesta de P2 en preguntas_req.md, a confirmar con REQ.
+-- BORRADOR (fase 3): staging REAL de rebajasREQ en la BD de REQ. Propuesta de P2 en preguntas_req.md, a confirmar con REQ.
 -- NO ejecutar hasta tener: (1) respaldo completo reciente de la BD y (2) el OK de REQ.
 -- Lo ejecuta un admin en SSMS. Re-ejecutable (guardas), sin DROP. No toca ningún objeto de REQ.
 --
--- Es una copia exacta de dbo.Briefing_Prueba_Staging (verificado el 2026-10-19): todo en NVARCHAR, con los largos de
+-- Es una copia exacta de dbo.RebajasREQ_Prueba_Staging (verificado el 2026-10-19): todo en NVARCHAR, con los largos de
 -- dbo.Tbl_Rebaja_Retiro_Equipos, para que un valor demasiado largo falle al cargar la staging (error claro en la app)
 -- y no dentro del SP. Los tipos los convierte el SP (008). IDPERIODO, CANAL y Abono vienen en el Excel y se guardan
 -- aquí, pero el SP los descarta (P3).
@@ -11,9 +11,9 @@
 USE [Asignacion_Retiro_eq];
 GO
 
-IF OBJECT_ID(N'dbo.Briefing_Staging_Rebaja', 'U') IS NULL
-CREATE TABLE dbo.Briefing_Staging_Rebaja (
-    Id               BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Briefing_Staging_Rebaja PRIMARY KEY,
+IF OBJECT_ID(N'dbo.RebajasREQ_Staging_Rebaja', 'U') IS NULL
+CREATE TABLE dbo.RebajasREQ_Staging_Rebaja (
+    Id               BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RebajasREQ_Staging_Rebaja PRIMARY KEY,
     IDPERIODO        NVARCHAR(10)  NULL,
     CANAL            NVARCHAR(50)  NULL,
     Abono            NVARCHAR(30)  NULL,
@@ -33,6 +33,6 @@ CREATE TABLE dbo.Briefing_Staging_Rebaja (
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes
-               WHERE object_id = OBJECT_ID(N'dbo.Briefing_Staging_Rebaja') AND name = N'IX_Briefing_Staging_Rebaja_Agencia')
-    CREATE INDEX IX_Briefing_Staging_Rebaja_Agencia ON dbo.Briefing_Staging_Rebaja (AGENCIA);
+               WHERE object_id = OBJECT_ID(N'dbo.RebajasREQ_Staging_Rebaja') AND name = N'IX_RebajasREQ_Staging_Rebaja_Agencia')
+    CREATE INDEX IX_RebajasREQ_Staging_Rebaja_Agencia ON dbo.RebajasREQ_Staging_Rebaja (AGENCIA);
 GO

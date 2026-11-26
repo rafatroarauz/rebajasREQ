@@ -98,7 +98,7 @@ export function Carga() {
   return (
     <div className="min-h-svh bg-muted/40">
       <header className="flex items-center justify-between border-b bg-background px-6 py-3">
-        <span className="font-semibold">briefingREQ</span>
+        <span className="font-semibold">rebajasREQ</span>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           {user}
           <Button variant="outline" size="sm" onClick={logout}>

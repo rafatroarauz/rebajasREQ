@@ -1,4 +1,4 @@
-# Preguntas abiertas para salir a producción (Briefing)
+# Preguntas abiertas para salir a producción (rebajasREQ)
 
 Decisiones que bloquean el paso a producción (etapa 2 del plan de [despliegue.md](despliegue.md)).
 Cada pregunta trae su contexto, una recomendación y, cuando se pudo, una **propuesta** sacada de lo que se vio en el
@@ -10,24 +10,24 @@ queda como aviso o en «Después de salir» de `despliegue.md`. A REQ se le pasa
 están en **Respuesta** y resumidas en `documentacion_proyectos.md` / `despliegue.md`.
 Los datos medidos están en las secciones finales.
 
-## 0. REQ ya carga rebajas: Briefing convive con esa carga
+## 0. REQ ya carga rebajas: rebajasREQ convive con esa carga
 **Aclarado el 2026-10-19 (Query Store).** La app de Retiro de Equipos (REQ, en uso diario) ya tiene una carga de rebajas.
 Por cada agencia hace:
 1. `DELETE FROM Tbl_Rebaja_Retiro_Equipos WHERE AGENCIA = @agencia`, que borra todas las rebajas de esa agencia;
 2. `insert bulk` del Excel (`SqlBulkCopy`, como `sa`), con un `LoteId` por carga, `ArchivoOrigen` y `CargadoPorUsuario`;
 3. `EXEC Usp_Aplicar_Rebaja`, que aplica las rebajas a `Tbl_Asignacion_Retiro_Equipo`.
 
-La regla es la misma que la de la staging de Briefing: **la última carga de una agencia reemplaza a la anterior**.
+La regla es la misma que la de la staging de rebajasREQ: **la última carga de una agencia reemplaza a la anterior**.
 Así se cargaron, entre el 20/08 y el 17/10, 235 387 filas de 6 agencias. Hubo cargas de SMART LEGAL el 16/10 y el
 17/10; la del 17/10 trajo 50 449 filas, las mismas que `Book1.xlsx`.
 
-**Situación:** REQ no se puede modificar mientras Briefing esté en pruebas. Hasta que Briefing entre a producción, las
+**Situación:** REQ no se puede modificar mientras rebajasREQ esté en pruebas. Hasta que rebajasREQ entre a producción, las
 dos cargas **conviven**:
-- **En pruebas no hay conflicto**: Briefing escribe solo en `Briefing_Prueba_*`.
+- **En pruebas no hay conflicto**: rebajasREQ escribe solo en `RebajasREQ_Prueba_*`.
 - **En producción, si siguen conviviendo**, ninguna duplica ni rompe datos (las dos reemplazan por agencia), pero
-  **gana la última**: si una agencia se carga por REQ y por Briefing, la carga anterior se pierde sin aviso. Regla
+  **gana la última**: si una agencia se carga por REQ y por rebajasREQ, la carga anterior se pierde sin aviso. Regla
   propuesta: **cada agencia se carga por una sola vía** y nunca las dos a la vez.
-- Con Briefing en producción se podrá cambiar REQ: por ejemplo, retirar su pantalla de carga.
+- Con rebajasREQ en producción se podrá cambiar REQ: por ejemplo, retirar su pantalla de carga.
 
 **Datos (2026-10-19):** hubo 15 cargas por REQ entre el 18/09 y el 17/10 (Query Store). La carga vigente de cada
 agencia en `Tbl_Rebaja_Retiro_Equipos` es:
@@ -46,7 +46,7 @@ EDATEL y RESUELVA no se volvieron a cargar, y la mitad de sus filas no cruza con
 **Propuesta de piloto:** SMART LEGAL. Ya se probó con su Excel real (`Book1.xlsx`). Mientras dure el piloto, esa
 agencia deja de cargarse por REQ.
 
-**Pendiente:** ¿qué agencias pasan a Briefing y cuándo se deja de usar la carga de REQ?
+**Pendiente:** ¿qué agencias pasan a rebajasREQ y cuándo se deja de usar la carga de REQ?
 **Respuesta (2026-10-19):** piloto con SMART LEGAL y **una sola vía por agencia**: mientras dure el piloto, SMART
 LEGAL no se carga por REQ (acuerdo operativo, sin tocar REQ). Las demás agencias pasan después del piloto. Retirar la
 pantalla de carga de REQ queda fuera (afecta a REQ).
@@ -54,7 +54,7 @@ pantalla de carga de REQ queda fuera (afecta a REQ).
 ## Para REQ y el negocio
 
 ### 1. SP real de producción
-Hoy solo existe `sp_Briefing_Prueba`, que se usa para probar. Briefing ejecuta `EXEC <SP> @Agencia = ?` una vez por cada agencia del
+Hoy solo existe `sp_RebajasREQ_Prueba`, que se usa para probar. rebajasREQ ejecuta `EXEC <SP> @Agencia = ?` una vez por cada agencia del
 Excel. Si el SP falla, el botón *Reintentar* lo vuelve a ejecutar para la agencia que falló y las que no llegaron a correr
 de esa carga, con su archivo original. Desde el 2026-10-19 ya no reprocesa toda la staging: con un SP que reemplaza la
 agencia en el destino, eso pisaría cargas hechas después por REQ.
@@ -77,9 +77,9 @@ tablas tiene triggers.
 (`SP_TIMEOUT_SECONDS`) y el del proxy deben tener margen (~300 s). La lentitud se explica porque
 `Tbl_Asignacion_Retiro_Equipo` **no tiene índice por `NUMERO_SERIE`**, que es la columna del cruce.
 
-**Propuesta:** que el SP de Briefing **copie lo que ya hace REQ** (P0), en una transacción y con `TRY/CATCH` + `THROW`:
+**Propuesta:** que el SP de rebajasREQ **copie lo que ya hace REQ** (P0), en una transacción y con `TRY/CATCH` + `THROW`:
 1. `DELETE` de las filas de `@Agencia` en `Tbl_Rebaja_Retiro_Equipos`;
-2. `INSERT` desde la staging de Briefing, con la conversión de tipos de `sp_Briefing_Prueba`, un `LoteId` (`NEWID()`)
+2. `INSERT` desde la staging de rebajasREQ, con la conversión de tipos de `sp_RebajasREQ_Prueba`, un `LoteId` (`NEWID()`)
    por ejecución, `ArchivoOrigen` y `CargadoPorUsuario`;
 3. `EXEC dbo.Usp_Aplicar_Rebaja`.
 
@@ -126,19 +126,19 @@ Observaciones para cuando se pueda cambiar REQ:
 - `Tbl_Asignacion_Retiro_Equipo` no tiene índice por `NUMERO_SERIE`.
 - No usa `PAGO` ni `FECHA_PAGO`, ni transacción ni `TRY/CATCH`.
 
-**Respuesta (2026-10-19):** se adopta la propuesta: el SP real es `008_sp_real.sql` (`dbo.sp_Briefing_Aplicar_Rebaja`),
+**Respuesta (2026-10-19):** se adopta la propuesta: el SP real es `008_sp_real.sql` (`dbo.sp_RebajasREQ_Aplicar_Rebaja`),
 un objeto **nuevo** que copia el flujo de REQ y llama a `Usp_Aplicar_Rebaja` sin cambiarlo. Lo ejecuta un admin con
 respaldo previo (paso 3.2). Las mejoras a `Usp_Aplicar_Rebaja` y el índice en `Tbl_Asignacion_Retiro_Equipo` quedan
 fuera (afectan a REQ).
 
 ### 2. Staging real
-¿Cuál es el nombre de la tabla, qué columnas y tipos tiene, y cómo se llama la columna de agencia? Briefing empareja las
+¿Cuál es el nombre de la tabla, qué columnas y tipos tiene, y cómo se llama la columna de agencia? rebajasREQ empareja las
 columnas del Excel por nombre, y las `NOT NULL` sin valor por defecto pasan a ser obligatorias en el Excel.
 
-**Recomendación:** una copia de `Briefing_Prueba_Staging`, con las columnas en NVARCHAR, dejando que el SP convierta los tipos.
+**Recomendación:** una copia de `RebajasREQ_Prueba_Staging`, con las columnas en NVARCHAR, dejando que el SP convierta los tipos.
 El esquema real del destino coincide con el documentado: `Fecha_Carga_UTC` es `datetime2(7)` (en la prueba, `(3)`).
 
-**Propuesta (con el esquema real, 2026-10-19):** la staging real es una **copia exacta de `Briefing_Prueba_Staging`**.
+**Propuesta (con el esquema real, 2026-10-19):** la staging real es una **copia exacta de `RebajasREQ_Prueba_Staging`**.
 Esa tabla ya está en NVARCHAR y con los largos del destino (verificado), así que un valor demasiado largo falla al
 cargar la staging (error claro en la app) y no dentro del SP:
 
@@ -155,8 +155,8 @@ cargar la staging (error claro en la app) y no dentro del SP:
 
 La collation es `Modern_Spanish_CI_AS` y la columna de agencia es `AGENCIA`. Las columnas bit, fecha y número también
 van en NVARCHAR y las convierte el SP.
-**Respuesta (2026-10-19):** se adopta: la staging real es `007_staging_real.sql` (`dbo.Briefing_Staging_Rebaja`),
-copia de `Briefing_Prueba_Staging`. Objeto nuevo, no toca tablas de REQ.
+**Respuesta (2026-10-19):** se adopta: la staging real es `007_staging_real.sql` (`dbo.RebajasREQ_Staging_Rebaja`),
+copia de `RebajasREQ_Prueba_Staging`. Objeto nuevo, no toca tablas de REQ.
 
 ### 3. `IDPERIODO`, `CANAL` y `Abono`
 Vienen en el Excel, pero no existen en `Tbl_Rebaja_Retiro_Equipos`. ¿Se agregan al destino o el SP los descarta?
@@ -226,7 +226,7 @@ Limpiar `#N/D` o no pisar el saldo en `Usp_Aplicar_Rebaja` queda fuera (afecta a
 
 ### 6. Quién carga qué agencia
 Desde el 16/10, la agencia sale de la columna `AGENCIA` del Excel: cualquier usuario puede cargar cualquier agencia y el
-historial es común. ¿Quiénes van a usar Briefing: solo personal de Cobranza o cada agencia con su propio usuario?
+historial es común. ¿Quiénes van a usar rebajasREQ: solo personal de Cobranza o cada agencia con su propio usuario?
 En la carga de REQ cargan tanto las agencias (`CargadoPorUsuario` = nombre de la agencia) como Cobranza.
 Hoy (2026-10-19): SMART LEGAL e INVERCOBROSA cargan con su propio usuario; SICOSA y COMSATESA las carga un usuario
 personal. El esquema `APP` (`APP.Usuario`, con `Rol` y `Agencia`) no es de REQ, sino de la app de gestiones del
@@ -246,7 +246,7 @@ usuario a sus agencias.
 **Propuesta:** `briefing.pickupec.duckdns.org`. REQ ya se publica en `pickupec.duckdns.org` y DuckDNS resuelve cualquier
 subdominio: el nombre **ya apunta** a la IP pública del servidor, sin tocar DNS.
 **Respuesta (2026-10-19):** `briefing.pickupec.duckdns.org`.
-**Cambio (2026-10-20):** **`briefingreq.duckdns.org`**, un dominio propio en la cuenta de DuckDNS del responsable,
+**Cambio (2026-10-20):** `briefingreq.duckdns.org` (desde el 2026-11-26, **`rebajasreq.duckdns.org`**), un dominio propio en la cuenta de DuckDNS del responsable,
 apuntando a la misma IP. Para validar por DNS hay que publicar el TXT con el token de la cuenta dueña del dominio, y
 `pickupec` es de otra cuenta.
 
@@ -258,7 +258,7 @@ apuntando a la misma IP. Para validar por DNS hay que publicar el TXT con el tok
 Al pedirlo hay que dejar guardada la renovación y su tarea programada.
 ⚠️ El certificado de REQ (`pickupec.duckdns.org`, vence el **2027-01-12**) **no tiene renovación programada**: no hay
 `*.renewal.json` ni tarea de win-acme. Avisar a quien administre REQ.
-**Respuesta (2026-10-19):** Let's Encrypt con win-acme **solo para el host de Briefing**, con la renovación y su tarea
+**Respuesta (2026-10-19):** Let's Encrypt con win-acme **solo para el host de rebajasREQ**, con la renovación y su tarea
 programada. El certificado de REQ no se toca: solo se avisa de su vencimiento.
 **Cambio (2026-10-20):** la validación HTTP-01 falló, porque el 80 solo responde desde América y España. El certificado
 se emitió por **DNS-01** con DuckDNS (`scripts/duckdns_txt.ps1`); ver el paso 5.2 de `guia_servidor.md`.
@@ -271,13 +271,13 @@ Necesita:
   50 449 filas; con el real habrá que medirlo, pero el timeout por defecto del proxy debería bastar).
 
 **Propuesta:** IIS ya corre con URL Rewrite y ARR instalados y el proxy de ARR ya está activo (`proxy enabled="true"`).
-Briefing va en un **sitio nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` (desde el 2026-10-20, `briefingreq.duckdns.org`) en 80 y 443 (SNI) y una
+rebajasREQ va en un **sitio nuevo** de IIS con bindings de host `briefing.pickupec.duckdns.org` (desde el 2026-10-20, `briefingreq.duckdns.org`; desde el 2026-11-26, `rebajasreq.duckdns.org`) en 80 y 443 (SNI) y una
 regla de rewrite hacia `127.0.0.1:8001`. El `Default Web Site` de REQ (`*:80`, `*:443`, `pickupec.duckdns.org:443`)
 no se toca.
 **Respuesta (2026-10-19):** sitio nuevo de IIS, como en la propuesta. Sin tocar nada de REQ:
-- El límite de 25 MB va en el `web.config` **del sitio de Briefing**.
+- El límite de 25 MB va en el `web.config` **del sitio de rebajasREQ**.
 - El timeout de ARR por defecto (120 s) es un ajuste de **todo el servidor**: cambiarlo afectaría a REQ, así que no se
-  toca. Briefing usa una **granja de ARR propia** (`briefing`, servidor `127.0.0.1:8001`) con su propio timeout de
+  toca. rebajasREQ usa una **granja de ARR propia** (`rebajasreq`, servidor `127.0.0.1:8001`) con su propio timeout de
   300 s, y la regla del sitio apunta a esa granja. Al crear la granja, IIS ofrece crear una regla de rewrite global:
   **se rechaza** (afectaría a REQ).
 - Plan B si no se usa granja: `SP_TIMEOUT_SECONDS` menor a 120 s en `.env.production` (el ejemplo trae 300).
@@ -285,18 +285,18 @@ no se toca.
 ### 10. Acceso
 ¿La app queda abierta en toda la red interna o se limita por IP o VPN? ¿Desde dónde entran los usuarios?
 
-Contexto: REQ está publicado en Internet. Con la propuesta de P7–P9, Briefing también queda en Internet. El firewall solo
+Contexto: REQ está publicado en Internet. Con la propuesta de P7–P9, rebajasREQ también queda en Internet. El firewall solo
 abre 80 y 443; el 1433 (SQL) y el 8001 no tienen regla de entrada.
 **Recomendación:** si las agencias entran desde fuera, dejarlo público con el límite de login. Si solo entra Cobranza,
 restringir por IP en el sitio de IIS.
 **Respuesta (2026-10-19):** público, como REQ, con el límite de intentos del login (el piloto es con una agencia,
-que entra desde fuera). Se restringe por IP en el sitio de Briefing si más adelante hace falta.
+que entra desde fuera). Se restringe por IP en el sitio de rebajasREQ si más adelante hace falta.
 
-## Datos de la prueba de Briefing (2026-10-19, solo lectura)
-Carga `AppCargas.Id = 1` (`Book1.xlsx`, una agencia). `AppCargas` y staging se leyeron con `briefing_app`; Destino lo
-consultó un admin en SSMS (`briefing_app` no tiene acceso a Destino ni a objetos de REQ).
+## Datos de la prueba de rebajasREQ (2026-10-19, solo lectura)
+Carga `AppCargas.Id = 1` (`Book1.xlsx`, una agencia). `AppCargas` y staging se leyeron con `rebajasreq_app`; Destino lo
+consultó un admin en SSMS (`rebajasreq_app` no tiene acceso a Destino ni a objetos de REQ).
 1. **SP de prueba**: 714 ms (`DuracionSpMs`); carga completa de 3,7 s; estado OK.
-2. **Destino** (`Briefing_Prueba_Destino`): llegaron las 50 449 filas. `APLICA` 49 221 en 1 y 1 228 en 0; `PAGO` 1 101
+2. **Destino** (`RebajasREQ_Prueba_Destino`): llegaron las 50 449 filas. `APLICA` 49 221 en 1 y 1 228 en 0; `PAGO` 1 101
    en 1 y el resto `NULL`; `FECHA_PAGO` 1 101 con fecha; `saldo` `NULL` en 11 406; `IDPERIODO` sin `NULL`; `Abono`
    `NULL` en 49 348 (solo viene con pago). Ningún valor de staging quedó sin convertir. `LoteId` es uno por fila (P4).
 3. **Staging**: `TIPO_MORA = '#N/D'` 1 406, `SALDO` vacío 11 406, 33 `IDPERIODO` (202401–202609).
@@ -310,7 +310,7 @@ consultó un admin en SSMS (`briefing_app` no tiene acceso a Destino ni a objeto
 - **`IDPERIODO`/`CANAL`/`Abono`**: existen en `Tbl_Asignacion_Retiro_Equipo` y en tablas de insumos y respaldos.
 - **Respaldos**: ⚠️ el último completo es del **2026-07-28**. La BD está en modelo **FULL** sin respaldos de log: el log
   ocupa 14,7 GB y los datos 3,3 GB.
-- **`briefing_app`**: tiene exactamente los permisos documentados y ningún rol.
+- **`rebajasreq_app`**: tiene exactamente los permisos documentados y ningún rol.
 - **Conexiones**: todas locales. `sa` lo usan SSMS y la app de REQ (.NET, `Core Microsoft SqlClient Data Provider`).
 - **Red e IIS**: servidor en `WORKGROUP`. IIS con un sitio (`Default Web Site`), URL Rewrite, ARR con el proxy activo
   y win-acme sin renovaciones. El firewall abre 80 y 443. Ver P7–P10.
