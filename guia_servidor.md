@@ -173,9 +173,9 @@ EXEC master.sys.xp_fixeddrives;   -- MB libres por disco; hacen falta unos 4 GB 
 Si la edición es Express, quitar `COMPRESSION`. `<carpeta>` es la de arriba u otra con espacio:
 ```sql
 BACKUP DATABASE [Asignacion_Retiro_eq]
-  TO DISK = N'<carpeta>\Asignacion_Retiro_eq_20261020_full.bak'
+  TO DISK = N'<carpeta>\Asignacion_Retiro_eq_AAAAMMDD_full.bak'
   WITH COPY_ONLY, CHECKSUM, COMPRESSION, STATS = 10;
-RESTORE VERIFYONLY FROM DISK = N'<carpeta>\Asignacion_Retiro_eq_20261020_full.bak' WITH CHECKSUM;
+RESTORE VERIFYONLY FROM DISK = N'<carpeta>\Asignacion_Retiro_eq_AAAAMMDD_full.bak' WITH CHECKSUM;
 ```
 Copiar el `.bak` fuera del servidor.
 
@@ -184,11 +184,12 @@ Copiar el `.bak` fuera del servidor.
 la clave actual. Esa copia no se commitea. Ya no debe imprimir ningún «Pendiente».
 
 **3.3 Prueba controlada**. Antes, subir a rebajasREQ (modo prueba, usuario `prueba`) el **último Excel que REQ cargó
-para SMART LEGAL**. Al 2026-10-20 es `SMART LEGAL_Rebaja_Retiro_equipos_20261019.xlsx`; `Book1.xlsx` ya no coincide.
+para SMART LEGAL**. Al 2026-12-03 es `SMART LEGAL_Rebaja_Retiro_equipos_20261202.xlsx` (43 924 filas);
+`Book1.xlsx` ya no coincide.
 Si REQ vuelve a cargar la agencia, el `009` se detiene en el paso 0 y hay que subir el Excel nuevo.
 Después, ejecutar `backend\sql\pruebas\009_prueba_controlada.sql` **antes** del `006`. El script
 se verifica solo: pegar los mensajes y las tablas a) a d). Lo esperado:
-- a) 50 449 filas, 1 lote y `fila_min` = 2;
+- a) las filas de ese Excel (43 924 en el del 2026-12-02), 1 lote y `fila_min` = 2;
 - b) 0 y 0;
 - d) 0 y 0, o diferencias que se revisan con REQ.
 

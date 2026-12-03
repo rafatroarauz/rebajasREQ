@@ -20,15 +20,16 @@ ella, la carga de rebajas de REQ: hace lo mismo (borra la agencia, inserta su Ex
 **Qué se pide a REQ**
 1. **OK** para crear el `007` y el `008`.
 2. **Ventana** para la prueba controlada (`pruebas/009_prueba_controlada.sql`). Antes se hace un respaldo completo.
-   La prueba reaplica a SMART LEGAL el mismo Excel que REQ cargó el 17/10, y destino y asignación tienen que quedar
-   iguales. Escribe en `Tbl_Rebaja_Retiro_Equipos` y `Tbl_Asignacion_Retiro_Equipo` solo a través del SP, y trae la
+   La prueba reaplica a SMART LEGAL el último Excel que REQ le haya cargado (al 2026-12-03, el del 02/12, con 43 924
+   filas), y destino y asignación tienen que quedar iguales. Escribe en `Tbl_Rebaja_Retiro_Equipos` y `Tbl_Asignacion_Retiro_Equipo` solo a través del SP, y trae la
    reversa.
 3. **Piloto con SMART LEGAL**: mientras dure, esa agencia **no** se carga por la pantalla de REQ. Cada agencia se
    carga por una sola vía, porque la última carga reemplaza a la anterior.
 
 **Avisos para quien administre REQ y la BD** (no los cambia rebajasREQ):
-- El último respaldo completo de la BD es del 2026-07-28. Está en modelo FULL sin respaldos de log, y el log ocupa
-  14,7 GB.
+- Al 2026-12-03 el único respaldo completo registrado de la BD es del 2026-07-28. Está en modelo FULL sin respaldos
+  de log, y el log ocupaba 14,7 GB (2026-10-19).
+- La instancia de SQL Server es **Developer Edition**, cuya licencia no permite usarla en producción.
 - El certificado de `pickupec.duckdns.org` vence el **2027-01-12** y no tiene renovación programada en win-acme.
 - `Usp_Aplicar_Rebaja`:
   - nunca devuelve `APLICA` a 1;

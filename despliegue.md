@@ -99,8 +99,9 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       - que haya un respaldo completo de menos de 24 h;
       - que SMART LEGAL tenga las mismas filas (cantidad y contenido) en la staging de prueba que en el destino.
 
-      REQ volvió a cargar SMART LEGAL el 2026-10-20, con `SMART LEGAL_Rebaja_Retiro_equipos_20261019.xlsx` (50 449
-      filas, 409 distintas del `..._20261016.xlsx` que se subió a rebajasREQ ese día). Antes del `009` hay que subir ese Excel a rebajasREQ en modo prueba.
+      Al 2026-12-03 la última carga de REQ para SMART LEGAL es del 2026-12-02:
+      `SMART LEGAL_Rebaja_Retiro_equipos_20261202.xlsx` (43 924 filas, un lote). Antes del `009` hay que subir a
+      rebajasREQ, en modo prueba, el último Excel que haya cargado REQ en ese momento.
 
       Después hace un respaldo propio, ejecuta el SP como `rebajasreq_app`, mide la duración y verifica destino y
       asignación sin diferencias, un solo `LoteId` y `FilaNumero` desde 2. El responsable pega el resultado en el chat
