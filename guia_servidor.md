@@ -441,14 +441,15 @@ curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue
 ## Etapa 6 — Puesta en marcha
 1. **6.1** Ejecutar `backend\sql\pruebas\006_limpiar_prueba.sql`. Los objetos `RebajasREQ_Prueba_*` se pueden dejar
    (no estorban) o borrar más adelante.
-2. **6.2** Usuarios reales:
+2. **6.2** Usuarios reales. Una sola vez, el usuario `admin` (pide la clave dos veces sin mostrarla):
    ```powershell
    cd C:\apps\rebajasREQ\backend
    $env:ENV_FILE = ".env.production"
-   .venv\Scripts\python -m scripts.create_user <usuario>
+   .venv\Scripts\python -m scripts.create_user admin
    ```
-   El usuario `prueba` se borra en SSMS (como `sa`) con `DELETE dbo.AppUsuarios WHERE Username = N'prueba';`.
-   Su historial queda en `AppCargas`.
+   El resto se crean, se desactivan y se les cambia la clave desde la pantalla **Usuarios** de la app, entrando como
+   `admin`. El usuario `prueba` se **desactiva** desde esa pantalla (no se borra: su historial queda en `AppCargas`).
+   Si se pierde la clave del `admin`, se vuelve a correr el script de arriba.
 3. **6.3** Prueba de humo en `https://rebajasreq.duckdns.org`: login → vista previa → carga → historial OK.
 4. **6.4** Piloto con SMART LEGAL (que esa agencia no cargue por REQ mientras dure) y después
    `backend\sql\consultas\revision_piloto.sql`. Pegar el resultado.

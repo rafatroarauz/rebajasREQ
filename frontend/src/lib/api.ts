@@ -64,6 +64,12 @@ export type Carga = {
   DuracionSpMs: number | null
 }
 
+export type Sesion = { username: string; admin: boolean }
+
+export type Usuario = { username: string; activo: boolean; creado: string; admin: boolean }
+
+const urlUsuario = (username: string, accion: string) => `/api/usuarios/${encodeURIComponent(username)}/${accion}`
+
 const conArchivo = (archivo: File) => {
   const f = new FormData()
   f.append("archivo", archivo)
@@ -71,14 +77,21 @@ const conArchivo = (archivo: File) => {
 }
 
 export const api = {
-  login: (username: string, password: string) =>
-    request<{ username: string }>("POST", "/api/auth/login", { username, password }),
+  login: (username: string, password: string) => request<Sesion>("POST", "/api/auth/login", { username, password }),
   logout: () => request<{ ok: boolean }>("POST", "/api/auth/logout"),
-  me: () => request<{ username: string }>("GET", "/api/auth/me"),
+  me: () => request<Sesion>("GET", "/api/auth/me"),
   previsualizar: (archivo: File) => request<Previsualizacion>("POST", "/api/carga/previsualizar", conArchivo(archivo)),
   ejecutar: (archivo: File) =>
     request<{ id: number; filas: number; duracion_sp_ms: number }>("POST", "/api/carga/ejecutar", conArchivo(archivo)),
   reintentarSp: () =>
     request<{ id: number; duracion_sp_ms: number }>("POST", "/api/carga/reintentar-sp"),
   historial: () => request<Carga[]>("GET", "/api/carga/historial"),
+  // Solo el admin
+  usuarios: () => request<Usuario[]>("GET", "/api/usuarios"),
+  crearUsuario: (username: string, password: string) =>
+    request<{ username: string }>("POST", "/api/usuarios", { username, password }),
+  cambiarClave: (username: string, password: string) =>
+    request<{ ok: boolean }>("POST", urlUsuario(username, "clave"), { password }),
+  cambiarActivo: (username: string, activo: boolean) =>
+    request<{ ok: boolean }>("POST", urlUsuario(username, "activo"), { activo }),
 }

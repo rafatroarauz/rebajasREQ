@@ -17,7 +17,7 @@ def login(cliente, clave):
 def test_login_correcto_e_incorrecto(cliente):
     assert login(cliente, "mala").status_code == 401
     assert login(cliente, CLAVE).status_code == 200
-    assert cliente.get("/api/auth/me").json() == {"username": USUARIO}
+    assert cliente.get("/api/auth/me").json() == {"username": USUARIO, "admin": False}
 
 
 def test_login_se_bloquea_tras_los_intentos_fallidos(cliente):

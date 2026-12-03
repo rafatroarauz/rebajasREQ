@@ -21,7 +21,9 @@ from app.routers import auth, carga  # noqa: E402
 from app.security import hash_password  # noqa: E402
 
 USUARIO, CLAVE = "ana", "clave-correcta"
+ADMIN, CLAVE_ADMIN = "admin", "clave-del-admin"
 _HASH = hash_password(CLAVE)  # bcrypt es lento: una sola vez
+_HASH_ADMIN = hash_password(CLAVE_ADMIN)
 
 COLUMNAS_STAGING = [
     {"name": "Id", "nullable": False, "identity": True, "computed": False, "default": False},
@@ -41,13 +43,48 @@ class RepoFalso:
         self.sp_args: list[tuple[str, str, str]] = []  # (agencia, archivo, usuario)
         self.sp_falla: set[str] = set()
         self.bd_caida = False
+        # {nombre: {"hash", "activo", "creado"}}; la BD real no distingue mayúsculas en Username
+        self.usuarios: dict[str, dict] = {
+            USUARIO: {"hash": _HASH, "activo": True, "creado": "2026-10-16T00:00:00"},
+            ADMIN: {"hash": _HASH_ADMIN, "activo": True, "creado": "2026-12-03T00:00:00"},
+        }
+
+    def _buscar(self, username):
+        return next((n for n in self.usuarios if n.casefold() == username.casefold()), None)
 
     def ping(self):
         if self.bd_caida:
             raise RuntimeError("sin conexión")
 
     def usuario_hash(self, username):
-        return _HASH if username == USUARIO else None
+        n = self._buscar(username)
+        return self.usuarios[n]["hash"] if n and self.usuarios[n]["activo"] else None
+
+    def usuario_activo(self, username):
+        n = self._buscar(username)
+        return n if n and self.usuarios[n]["activo"] else None
+
+    def listar_usuarios(self):
+        return [{"Username": n, "Activo": u["activo"], "CreadoEn": u["creado"]}
+                for n, u in sorted(self.usuarios.items())]
+
+    def crear_usuario(self, username, password_hash):
+        if self._buscar(username):
+            return False
+        self.usuarios[username] = {"hash": password_hash, "activo": True, "creado": "2026-12-04T00:00:00"}
+        return True
+
+    def cambiar_clave(self, username, password_hash):
+        n = self._buscar(username)
+        if n:
+            self.usuarios[n]["hash"] = password_hash
+        return n is not None
+
+    def cambiar_activo(self, username, activo):
+        n = self._buscar(username)
+        if n:
+            self.usuarios[n]["activo"] = activo
+        return n is not None
 
     def columnas_staging(self):
         return COLUMNAS_STAGING
@@ -77,8 +114,9 @@ class RepoFalso:
 @pytest.fixture
 def falso(monkeypatch):
     f = RepoFalso()
-    for nombre in ("ping", "usuario_hash", "columnas_staging", "cargar_staging",
-                   "ejecutar_sp", "iniciar_carga", "finalizar_carga", "historial"):
+    for nombre in ("ping", "usuario_hash", "usuario_activo", "listar_usuarios", "crear_usuario", "cambiar_clave",
+                   "cambiar_activo", "columnas_staging", "cargar_staging", "ejecutar_sp", "iniciar_carga",
+                   "finalizar_carga", "historial"):
         monkeypatch.setattr(repo, nombre, getattr(f, nombre))
     auth._fallos.clear()
     carga._pendientes.clear()
@@ -94,6 +132,13 @@ def cliente(falso):
 @pytest.fixture
 def sesion(cliente):
     r = cliente.post("/api/auth/login", json={"username": USUARIO, "password": CLAVE})
+    assert r.status_code == 200
+    return cliente
+
+
+@pytest.fixture
+def sesion_admin(cliente):
+    r = cliente.post("/api/auth/login", json={"username": ADMIN, "password": CLAVE_ADMIN})
     assert r.status_code == 200
     return cliente
 

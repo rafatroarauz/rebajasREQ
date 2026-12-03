@@ -8,7 +8,8 @@ ejecuta un SP y este actualiza la base de **otra aplicación que usan las agenci
 Complementa a [asigREQ](../Front_Asig_REQ) (mismo stack y mismo patrón de login).
 
 ## Flujo
-1. Login con un usuario de la app (`dbo.AppUsuarios`); el usuario ya **no** está ligado a una agencia.
+1. Login con un usuario de la app (`dbo.AppUsuarios`); el usuario ya **no** está ligado a una agencia. El usuario
+   `admin` ve además la pantalla **Usuarios** (ver «Usuarios»).
 2. Subir `.xlsx` → **vista previa**: cómo se emparejan las columnas (por nombre, sin importar mayúsculas/acentos/espacios),
    agencias y filas por agencia, advertencias y primeras 20 filas. No escribe nada.
 3. Confirmar → en una transacción se borran en staging **solo las filas de las agencias que trae el Excel** y se insertan
@@ -30,6 +31,17 @@ Complementa a [asigREQ](../Front_Asig_REQ) (mismo stack y mismo patrón de login
   no lo recibe). Opcionalmente recibe también el nombre del archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO`,
   `SP_RETIRO_PARAM_USUARIO`; vacíos por defecto), para llenar `ArchivoOrigen` y `CargadoPorUsuario`. En un reintento, el
   archivo es el de la carga que falló y el usuario es quien reintenta.
+
+## Usuarios
+- Solo el usuario llamado **`admin`** (sin importar mayúsculas) gestiona usuarios, desde la pantalla **Usuarios**: crear
+  (nombre de 3 a 50 caracteres: letras sin tilde, números, punto o guiones; clave de 10 caracteres o más), cambiar la
+  clave, desactivar y reactivar. El backend lo valida en cada petición (`/api/usuarios`, `require_admin`).
+- Los usuarios **no se borran**: se desactivan (el historial los nombra y `rebajasreq_app` no tiene DELETE). El `admin`
+  no se puede desactivar.
+- Cada petición comprueba en la BD que el usuario siga activo: desactivarlo cierra su sesión al instante. Cambiar la
+  clave no cierra la sesión abierta.
+- El `admin` se crea una sola vez desde el servidor con `scripts.create_user admin`. El script sirve también para
+  recuperar el acceso si se pierde la clave del `admin`.
 
 ## Formato del Excel
 `.xlsx`, primera hoja, títulos en la fila 1. Obligatorias (contra el staging de prueba): `CONTRATO`, `NUMERO_SERIE`, `TIPO`,
@@ -56,7 +68,7 @@ cp backend/.env.example backend/.env      # BD, STAGING_TABLA, SP_RETIRO, JWT_SE
 # 000_login_rebajasreq_app.sql crea el login de mínimo privilegio; se ejecuta antes y después de crear los objetos.
 # Los scripts los ejecuta un admin; la app corre con el login de la 000.
 cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python -m scripts.create_user <usuario>
+.venv/Scripts/python -m scripts.create_user admin   # el resto de usuarios, desde la pantalla Usuarios
 cd .. && npm run install:all
 npm run dev:back     # :8001
 npm run dev:front    # :5174

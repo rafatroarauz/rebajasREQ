@@ -1,9 +1,10 @@
 import * as React from "react"
 
-import { api } from "@/lib/api"
+import { api, type Sesion } from "@/lib/api"
 
 type AuthState = {
   user: string | null
+  admin: boolean
   loading: boolean
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
@@ -12,28 +13,33 @@ type AuthState = {
 const AuthContext = React.createContext<AuthState | null>(null)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = React.useState<string | null>(null)
+  const [sesion, setSesion] = React.useState<Sesion | null>(null)
   const [loading, setLoading] = React.useState(true)
 
   React.useEffect(() => {
     api
       .me()
-      .then((r) => setUser(r.username))
-      .catch(() => setUser(null))
+      .then(setSesion)
+      .catch(() => setSesion(null))
       .finally(() => setLoading(false))
   }, [])
 
   const login = React.useCallback(async (username: string, password: string) => {
-    const r = await api.login(username, password)
-    setUser(r.username)
+    setSesion(await api.login(username, password))
   }, [])
 
   const logout = React.useCallback(async () => {
     await api.logout().catch(() => {})
-    setUser(null)
+    setSesion(null)
   }, [])
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider
+      value={{ user: sesion?.username ?? null, admin: sesion?.admin ?? false, loading, login, logout }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

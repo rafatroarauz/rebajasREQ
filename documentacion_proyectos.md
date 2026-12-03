@@ -49,6 +49,9 @@ app actualiza directamente la base de datos de **Retiro de Equipos**.
 - La agencia sale de la **columna `AGENCIA` del propio Excel** (obligatoria en todas las filas; un archivo puede traer
   varias). Los usuarios ya no están ligados a una agencia: cualquiera puede cargar cualquier agencia y el historial es
   común (decisión del 2026-10-16; `dbo.AppUsuarios.Agencia` quedó sin uso).
+- Los usuarios los gestiona solo el usuario `admin`, desde la pantalla **Usuarios**: crear, cambiar la clave,
+  desactivar y reactivar; no se borran (decisión del 2026-12-03). El `admin` se crea una vez con
+  `scripts.create_user admin` en el servidor.
 - Al elegir el archivo se analiza (sin escribir nada): las columnas se emparejan por nombre (sin importar mayúsculas,
   acentos ni espacios) y se muestran errores, advertencias y las agencias del archivo.
 - Al confirmar, en una transacción se borran **solo las filas de las agencias del Excel** en la tabla de staging

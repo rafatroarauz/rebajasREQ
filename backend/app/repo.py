@@ -22,6 +22,56 @@ def usuario_hash(username: str) -> str | None:
     return row[0] if row else None
 
 
+def usuario_activo(username: str) -> str | None:
+    """El nombre tal como está en la BD si el usuario existe y está activo (la intercalación no distingue mayúsculas)."""
+    with get_connection() as conn:
+        row = conn.cursor().execute(
+            "SELECT Username FROM dbo.AppUsuarios WHERE Username = ? AND Activo = 1", username
+        ).fetchone()
+    return row[0] if row else None
+
+
+# ---- Gestión de usuarios (solo el admin; nunca se borran: el historial los nombra) ----
+
+def listar_usuarios() -> list[dict]:
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT Username, Activo, CreadoEn FROM dbo.AppUsuarios ORDER BY Username")
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def crear_usuario(username: str, password_hash: str) -> bool:
+    """False si ya existe un usuario con ese nombre (sin importar mayúsculas)."""
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "IF NOT EXISTS (SELECT 1 FROM dbo.AppUsuarios WITH (UPDLOCK, HOLDLOCK) WHERE Username = ?) "
+            "INSERT INTO dbo.AppUsuarios (Username, PasswordHash) VALUES (?, ?)",
+            username, username, password_hash)
+        creado = cur.rowcount == 1
+        conn.commit()
+    return creado
+
+
+def cambiar_clave(username: str, password_hash: str) -> bool:
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("UPDATE dbo.AppUsuarios SET PasswordHash = ? WHERE Username = ?", password_hash, username)
+        ok = cur.rowcount == 1
+        conn.commit()
+    return ok
+
+
+def cambiar_activo(username: str, activo: bool) -> bool:
+    with get_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("UPDATE dbo.AppUsuarios SET Activo = ? WHERE Username = ?", activo, username)
+        ok = cur.rowcount == 1
+        conn.commit()
+    return ok
+
+
 def columnas_staging() -> list[dict]:
     with get_connection() as conn:
         rows = conn.cursor().execute(

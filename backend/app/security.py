@@ -2,12 +2,18 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
-from fastapi import HTTPException, Request, Response, status
+from fastapi import Depends, HTTPException, Request, Response, status
 
+from . import repo
 from .config import settings
 
 COOKIE_NAME = "access_token"
 ALGORITHM = "HS256"
+ADMIN = "admin"  # único usuario que gestiona usuarios (decisión del 2026-12-03)
+
+
+def es_admin(username: str) -> bool:
+    return username.casefold() == ADMIN
 
 
 def hash_password(password: str) -> str:
@@ -51,7 +57,17 @@ def get_current_user(request: Request) -> str:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sesión inválida o expirada")
-    return payload["sub"]
+    # Cada petición confirma en la BD que el usuario siga activo: desactivarlo corta su sesión al instante
+    usuario = repo.usuario_activo(payload["sub"])
+    if not usuario:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sesión inválida o expirada")
+    return usuario
+
+
+def require_admin(usuario: str = Depends(get_current_user)) -> str:
+    if not es_admin(usuario):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo el administrador puede hacer esto")
+    return usuario
 
 
 def require_csrf_header(request: Request) -> None:

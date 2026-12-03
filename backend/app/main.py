@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import repo
 from .config import settings
-from .routers import auth, carga
+from .routers import auth, carga, usuarios
 
 _FORMATO_LOG = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 logging.basicConfig(level=logging.INFO, format=_FORMATO_LOG)
@@ -44,6 +44,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(carga.router)
+app.include_router(usuarios.router)
 
 
 @app.get("/api/health", include_in_schema=False)

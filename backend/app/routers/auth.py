@@ -9,6 +9,7 @@ from ..config import settings
 from ..security import (
     clear_auth_cookie,
     create_token,
+    es_admin,
     get_current_user,
     require_csrf_header,
     set_auth_cookie,
@@ -60,8 +61,9 @@ async def login(data: LoginIn, request: Request, response: Response):
         _registrar_fallo(clave, ahora)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o contraseña incorrectos")
     _fallos.pop(clave, None)
-    set_auth_cookie(response, create_token(data.username))
-    return {"username": data.username}
+    nombre = await run_in_threadpool(repo.usuario_activo, data.username) or data.username  # como está en la BD
+    set_auth_cookie(response, create_token(nombre))
+    return {"username": nombre, "admin": es_admin(nombre)}
 
 
 @router.post("/logout", dependencies=[Depends(require_csrf_header)])
@@ -72,4 +74,4 @@ def logout(response: Response):
 
 @router.get("/me")
 def me(username: str = Depends(get_current_user)):
-    return {"username": username}
+    return {"username": username, "admin": es_admin(username)}

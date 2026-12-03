@@ -155,7 +155,8 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [ ] **6.0** Pasar `.env.production` a los objetos reales y reiniciar el servicio (después de 3.1–3.3; ver
       [guia_servidor.md](guia_servidor.md)), y luego hacer el 3.4.
 - [ ] **6.1** Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `RebajasREQ_Prueba_*`.
-- [ ] **6.2** Crear los usuarios reales (`python -m scripts.create_user <usuario>`) y borrar el usuario `prueba`.
+- [ ] **6.2** Crear el usuario `admin` (`python -m scripts.create_user admin`, una vez) y, desde la pantalla
+      **Usuarios** de la app, los usuarios reales; desactivar el usuario `prueba`.
 - [ ] **6.3** Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su
       reintento.
 - [ ] **6.4** Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.
@@ -182,7 +183,8 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 ## Después de salir
 - [ ] Bloqueo de «una carga a la vez» en la BD (`sp_getapplock`) en vez de `threading.Lock`.
 - [ ] Carga asíncrona con estado en BD y polling si el SP tarda (evita timeouts del proxy).
-- [ ] Política de contraseñas y expiración de usuarios.
+- [ ] Política de contraseñas y expiración de usuarios (hoy: mínimo 10 caracteres; la gestión de usuarios por el
+      `admin` está desde el 2026-12-03).
 - [ ] Quitar la columna `AppUsuarios.Agencia` (sin uso desde el 2026-10-16) o reutilizarla si se restringe por agencia.
 - [ ] Ya con REQ modificable: retirar su carga de rebajas o coordinarla con rebajasREQ. Proponer a REQ las mejoras a
       `Usp_Aplicar_Rebaja` (detalle en la pregunta 1 de [preguntas_req.md](preguntas_req.md)): que devuelva `APLICA` a 1,

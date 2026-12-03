@@ -4,13 +4,11 @@ import {
   CheckCircle2Icon,
   FileSpreadsheetIcon,
   Loader2Icon,
-  LogOutIcon,
   RotateCcwIcon,
   UploadIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { useAuth } from "@/auth/AuthContext"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -38,7 +36,6 @@ function mensajeError(e: unknown) {
 }
 
 export function Carga() {
-  const { user, logout } = useAuth()
   const [archivo, setArchivo] = React.useState<File | null>(null)
   const [vista, setVista] = React.useState<Previsualizacion | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -93,20 +90,11 @@ export function Carga() {
 
   const ultimaOk = historial.find((c) => c.Estado === "OK" && c.Filas != null)
   const ultima = historial[0]
-  const spFallo = ultima?.Estado === "ERROR" && ultima.Error?.startsWith("SP:")
+  // El backend guarda el fallo del SP como "SP (AGENCIA): ..." (carga.py); el de staging, como "Carga a staging: ..."
+  const spFallo = ultima?.Estado === "ERROR" && ultima.Error?.startsWith("SP (")
 
   return (
-    <div className="min-h-svh bg-muted/40">
-      <header className="flex items-center justify-between border-b bg-background px-6 py-3">
-        <span className="font-semibold">rebajasREQ</span>
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          {user}
-          <Button variant="outline" size="sm" onClick={logout}>
-            <LogOutIcon /> Salir
-          </Button>
-        </div>
-      </header>
-
+    <>
       <main className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
         <Card>
           <CardHeader>
@@ -289,6 +277,6 @@ export function Carga() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   )
 }
