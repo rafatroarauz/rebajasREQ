@@ -13,7 +13,48 @@ y estado de la prueba en [documentacion_proyectos.md](documentacion_proyectos.md
 Quién hace cada paso: **Claude** (repo local), **Responsable** (servidor, dominio, certificado y red), **REQ** (dueños
 de la app y la BD de Retiro de Equipos). Los comandos del servidor están en [guia_servidor.md](guia_servidor.md).
 
-## Avance al 2026-10-20 (estimado)
+**Excepción del 2026-12-03**: el responsable autorizó a Claude a trabajar directamente en el servidor (paso R, gestión
+de usuarios y etapa 3). Lo aprendido ese día, por si se repite:
+- en el servidor, el modo auto de Claude Code bloquea borrados, `nssm remove` y `schtasks /Create`: el responsable los
+  corre con `!`, que usa **bash** (rutas `C:/...`, `MSYS_NO_PATHCONV=1` si hay argumentos `/X`, cmdlets dentro de
+  `powershell -NoProfile -Command '...'`), de a uno;
+- `git push`/`pull`/`fetch` los corre siempre el responsable con `!` (necesitan sus credenciales);
+- en PowerShell 5.1, un mensaje de commit con comillas dobles rompe `git commit -m`: usar `git commit -F <archivo>`;
+- git no tiene usuario configurado en el servidor: commitear con
+  `-c user.name="Rafael" -c user.email="239631214+rafatroarauz@users.noreply.github.com"`.
+
+## Próxima sesión: retomar aquí (estado al 2026-12-03, 23:30)
+**REQ dio el OK para la etapa 3 el 2026-12-03.** Pasos hechos ese día: R completo, 5.5 y 2.1 avisados a REQ, gestión de
+usuarios en producción (commit `0834603`, usuario `admin` creado y probado). Lo siguiente, en orden y de a uno:
+1. **Paso B** (responsable, navegador): subir a `https://rebajasreq.duckdns.org` (cualquier usuario; sigue en modo
+   prueba) **exactamente** `SMART LEGAL_Rebaja_Retiro_equipos_20261202.xlsx`, el último Excel que cargó REQ para
+   SMART LEGAL (43 924 filas, un lote, cargado el 2026-12-02 14:16 UTC). En la vista previa debe decir
+   **SMART LEGAL (43 924 filas)**; si no, no confirmar. Hoy la staging de prueba tiene las 50 449 filas de
+   `Book1.xlsx`, que no coinciden. Si REQ volvió a cargar SMART LEGAL, subir ese Excel nuevo (consulta 2 de abajo).
+2. **Paso C** (SSMS como `sa`): `007_staging_real.sql`, `008_sp_real.sql` y otra vez la copia local del `000` (el login
+   ya existe: solo aplica los GRANT; no cambia la clave). Del `000` solo deben salir mensajes sin «Pendiente».
+3. **Paso D**: `pruebas/009_prueba_controlada.sql` y pegar mensajes y tablas a) a d) para revisarlos (lo esperado está
+   en el 3.3 de [guia_servidor.md](guia_servidor.md)).
+4. Si el `009` sale bien y REQ lo confirma: 6.0 (`.env.production` a los objetos reales y reiniciar), 6.1, 6.2
+   (usuarios reales desde la pantalla Usuarios; desactivar `prueba`), 6.3, piloto 6.4 (SMART LEGAL deja de cargar por
+   REQ) y después el 3.4.
+
+**Respaldo**: el COPY_ONLY del 2026-12-03 terminó a las **16:31** (hora del servidor). El `009` lo acepta hasta el
+**2026-12-04 a las 16:31**; después hay que hacer otro (3.1). Estado de la BD al 2026-12-03 23:21 (paso A):
+staging y SP reales sin crear, sin tablas `RebajasREQ_Prueba_Respaldo_*`. Para revisarlo de nuevo (solo lectura):
+```sql
+USE [Asignacion_Retiro_eq];
+SELECT TOP 3 backup_start_date, backup_finish_date, type, is_copy_only
+FROM msdb.dbo.backupset WHERE database_name = N'Asignacion_Retiro_eq' ORDER BY backup_finish_date DESC;
+SELECT ArchivoOrigen, CargadoPorUsuario, MIN(Fecha_Carga_UTC) carga_utc, COUNT(*) filas, COUNT(DISTINCT LoteId) lotes
+FROM dbo.Tbl_Rebaja_Retiro_Equipos WHERE AGENCIA = N'SMART LEGAL' GROUP BY ArchivoOrigen, CargadoPorUsuario;
+SELECT COUNT(*) filas_staging_prueba FROM dbo.RebajasREQ_Prueba_Staging WHERE AGENCIA = N'SMART LEGAL';
+SELECT OBJECT_ID(N'dbo.RebajasREQ_Staging_Rebaja') staging_real, OBJECT_ID(N'dbo.sp_RebajasREQ_Aplicar_Rebaja') sp_real,
+       OBJECT_ID(N'dbo.RebajasREQ_Prueba_Respaldo_Rebaja') resp_rebaja,
+       OBJECT_ID(N'dbo.RebajasREQ_Prueba_Respaldo_Asignacion') resp_asig;
+```
+
+## Avance al 2026-10-20 (estimado; al 2026-12-03 ver «Próxima sesión»)
 Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; «Después de salir» no cuenta.
 
 | Etapa | Peso | Hecho | Qué falta |
@@ -85,11 +126,12 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
 - [x] **2.6** Quién carga: se deja como está (cualquier usuario de la app, creados por el responsable).
 - [x] **2.7** Dominio `briefing.pickupec.duckdns.org`, que el 2026-10-20 pasó a `briefingreq.duckdns.org` (ver 5.2) y el 2026-11-26 a **`rebajasreq.duckdns.org`** (paso R); Let's Encrypt con win-acme solo para rebajasREQ; sitio nuevo de
       IIS con granja de ARR propia; acceso público con el límite de login.
-- [ ] **2.1** Pasarle a REQ [resumen_req.md](resumen_req.md) y acordar la ventana del `009` y del piloto, y que
-      SMART LEGAL no cargue por REQ mientras dure.
+- [x] **2.1** (2026-12-03) Pasarle a REQ [resumen_req.md](resumen_req.md) y acordar la ventana del `009` y del
+      piloto, y que SMART LEGAL no cargue por REQ mientras dure. REQ dio el OK para la etapa 3 el mismo día.
 
 ## Etapa 3 — Base de datos (Responsable en el servidor, en la ventana acordada con REQ)
-- [ ] **3.1** Respaldo completo. Primero revisar la edición (`SERVERPROPERTY('Edition')`; Express no comprime) y el
+- [x] **3.1** (2026-12-03 16:31, COPY_ONLY verificado; vale para el `009` hasta el 2026-12-04 16:31) Respaldo
+      completo. Primero revisar la edición (`SERVERPROPERTY('Edition')`; Express no comprime) y el
       espacio en disco. Después
       `BACKUP DATABASE [Asignacion_Retiro_eq] TO DISK = N'<carpeta>\Asignacion_Retiro_eq_AAAAMMDD_full.bak' WITH COPY_ONLY, CHECKSUM, COMPRESSION, STATS = 10;`
       y `RESTORE VERIFYONLY ... WITH CHECKSUM`. Copiar el `.bak` fuera del servidor. ⚠️ El último completo es del
@@ -148,15 +190,15 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       Excel real pesa ~4 MB). Ya viene en `deploy/iis/web.config`. El timeout lo da la granja (5.1); si no se usa granja, `SP_TIMEOUT_SECONDS` menor a 120 s en
       `.env.production`.
 - [ ] **5.4** (Opcional) Restringir por IP en el sitio de rebajasREQ si más adelante hace falta (P10: hoy es público).
-- [ ] **5.5** Avisar a quien administre REQ que su certificado (`pickupec.duckdns.org`) vence el 2027-01-12 sin
+- [x] **5.5** (2026-12-03, avisado) Avisar a quien administre REQ que su certificado (`pickupec.duckdns.org`) vence el 2027-01-12 sin
       renovación programada.
 
 ## Etapa 6 — Puesta en marcha
 - [ ] **6.0** Pasar `.env.production` a los objetos reales y reiniciar el servicio (después de 3.1–3.3; ver
       [guia_servidor.md](guia_servidor.md)), y luego hacer el 3.4.
 - [ ] **6.1** Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `RebajasREQ_Prueba_*`.
-- [ ] **6.2** Crear el usuario `admin` (`python -m scripts.create_user admin`, una vez) y, desde la pantalla
-      **Usuarios** de la app, los usuarios reales; desactivar el usuario `prueba`.
+- [ ] **6.2** Crear el usuario `admin` (`python -m scripts.create_user admin`, una vez; **hecho el 2026-12-03**) y,
+      desde la pantalla **Usuarios** de la app, los usuarios reales; desactivar el usuario `prueba`.
 - [ ] **6.3** Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su
       reintento.
 - [ ] **6.4** Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.

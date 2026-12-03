@@ -11,6 +11,7 @@ Reglas de trabajo:
 - `npm start` escucha solo en `127.0.0.1:8001` (detrás del proxy). Para entrar desde otro equipo durante una prueba, usar uvicorn con `--host 0.0.0.0` a mano.
 - `backend/.env` vive solo en el servidor; nunca commitearlo ni mostrar credenciales. Los scripts SQL llevan solo placeholders (p. ej. `CAMBIA_ESTA_CLAVE`).
 - La app corre con el login `rebajasreq_app` (mínimo privilegio), no con `sa`. Los scripts SQL los ejecuta un admin en SSMS: Claude muestra el SQL y espera el OK, no corre DDL por su cuenta.
+- Para retomar el trabajo: sección «Próxima sesión» de `despliegue.md` (estado y siguiente paso exacto).
 - Estado de la prueba en el servidor, decisiones y pendientes: sección «Estado de la prueba» de `documentacion_proyectos.md`. Plan ordenado y avance: `despliegue.md` (etapas 1 a 6); preguntas abiertas en `preguntas_req.md`.
 - REQ ya tiene su propia carga de rebajas (borra la agencia, inserta y ejecuta `Usp_Aplicar_Rebaja`). No se modifica mientras rebajasREQ esté en pruebas: conviven.
 - Claude trabaja solo en el repo local, no en el servidor. Para revisar la BD del servidor, Claude da SQL de solo lectura, el responsable lo corre como `sa` en SSMS y pega el resultado en el chat. Lo que se ejecuta en el servidor (scripts, comandos) lo corre el responsable con lo que Claude deja en el repo. Antes de commitear hallazgos o propuestas en los `.md`, mostrarlos y esperar el OK.
