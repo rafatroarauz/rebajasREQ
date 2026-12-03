@@ -151,10 +151,12 @@ nueva da OK. Pegar el resultado en el chat.
 ya no arranca y guarda en su `.env` la clave del login borrado. El Excel de prueba ya está a salvo en
 `C:\apps\Book1.xlsx` (copiado el 2026-12-03). Borrar también `C:\apps\rebajasREQ\logs\briefing.log`.
 
-**R.11 Rotar el token de DuckDNS** (pendiente): la copia suelta `C:\win-acme-briefing\duckdns-token.txt` era legible
-por todos los usuarios del servidor (se borró con la carpeta). En duckdns.org generar un token nuevo, pegarlo en
-`C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt` (Bloc de notas, como administrador) y repetir la prueba del TXT
-(los tres comandos `create` / `nslookup` / `delete` del R.8).
+**R.11 Token de DuckDNS** (no se rota, decisión del responsable del 2026-12-03): la copia suelta
+`C:\win-acme-briefing\duckdns-token.txt` era legible por todos los usuarios del servidor (se borró con la carpeta).
+No se rota porque solo el responsable usa el servidor y nada fuera de él usa el token; en el servidor solo lo usa
+la renovación de win-acme. Si cambia quién entra al servidor, rotarlo: en duckdns.org generar un token nuevo,
+pegarlo en `C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt` (Bloc de notas, como administrador) y repetir la
+prueba del TXT (los tres comandos `create` / `nslookup` / `delete` del R.8).
 
 **Resultado del 2026-12-03** (R.1 a R.9):
 - Servicio `rebajasREQ` (`LocalService`, `127.0.0.1:8001`) desde `C:\apps\rebajasREQ`; `/api/health` → 200; tarea

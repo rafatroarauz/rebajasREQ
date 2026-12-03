@@ -33,9 +33,9 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
       `rebajasreq_app`), IIS, certificado y verificación desde fuera (carga de `Book1.xlsx` en OK, historial intacto).
 - [ ] **R.10** Restos: borrar `briefingreq` en DuckDNS y `C:\briefREQ` (`Book1.xlsx` ya está copiado en
       `C:\apps\Book1.xlsx`) y `C:\apps\rebajasREQ\logs\briefing.log`.
-- [ ] **R.11** Rotar el token de DuckDNS: hubo una copia suelta (`C:\win-acme-briefing\duckdns-token.txt`, borrada el
-      2026-12-03) legible por todos los usuarios del servidor. Después, actualizar
-      `C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt` y repetir la prueba del TXT (guía, R.8c).
+- [x] **R.11** Token de DuckDNS: hubo una copia suelta (`C:\win-acme-briefing\duckdns-token.txt`, borrada el
+      2026-12-03) legible por todos los usuarios del servidor. **No se rota** (decisión del responsable, 2026-12-03):
+      solo él usa el servidor y nada fuera de él usa el token. Revisar si cambia quién entra al servidor.
 
 **Dónde quedamos (2026-12-03, después del paso R)**: el hosting en modo prueba está terminado. rebajasREQ responde en
 **`https://rebajasreq.duckdns.org`**, con su certificado y su renovación. La carga de `Book1.xlsx` con `prueba` dio
