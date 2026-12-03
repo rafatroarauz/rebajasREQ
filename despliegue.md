@@ -28,11 +28,11 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
 | **Total** | | **~70 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
 
 **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. En el servidor se renombró el
-**2026-12-03** (paso R de [guia_servidor.md](guia_servidor.md), R.1 a R.9; resultado y desvíos en la guía).
+**2026-12-03** (paso R de [guia_servidor.md](guia_servidor.md), R.1 a R.11; resultado y desvíos en la guía).
 - [x] **R** (2026-12-03) Renombrar en el servidor: DuckDNS, servicio, carpeta, `010` + `005` + `000` (login nuevo
       `rebajasreq_app`), IIS, certificado y verificación desde fuera (carga de `Book1.xlsx` en OK, historial intacto).
-- [ ] **R.10** Restos: borrar `briefingreq` en DuckDNS y `C:\briefREQ` (`Book1.xlsx` ya está copiado en
-      `C:\apps\Book1.xlsx`) y `C:\apps\rebajasREQ\logs\briefing.log`.
+- [x] **R.10** (2026-12-03) Restos: borrados `briefingreq` en DuckDNS, `C:\briefREQ` y
+      `C:\apps\rebajasREQ\logs\briefing.log`. El Excel de prueba quedó en `C:\apps\Book1.xlsx`.
 - [x] **R.11** Token de DuckDNS: hubo una copia suelta (`C:\win-acme-briefing\duckdns-token.txt`, borrada el
       2026-12-03) legible por todos los usuarios del servidor. **No se rota** (decisión del responsable, 2026-12-03):
       solo él usa el servidor y nada fuera de él usa el token. Revisar si cambia quién entra al servidor.

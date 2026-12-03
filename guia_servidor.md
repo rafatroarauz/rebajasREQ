@@ -4,7 +4,7 @@ Comandos para el responsable en `OPERACIONES-WEB`, en orden. SQL en SSMS como `s
 administrador**. Lo que pide pegar el resultado se pega en el chat para revisarlo. Nada de esto modifica objetos,
 código ni configuración de REQ.
 
-## Paso R — Renombrar a rebajasREQ (hecho el 2026-12-03, salvo el R.10)
+## Paso R — Renombrar a rebajasREQ (hecho el 2026-12-03)
 El 2026-11-26 la app pasó de llamarse **Briefing** a **rebajasREQ**. En el servidor seguían los nombres viejos,
 montados el 2026-10-20: servicio `briefingREQ`, carpeta `C:\apps\briefingREQ`, sitio/pool/granja `briefing`,
 `C:\win-acme-briefing`, login `briefing_app`, tablas `Briefing_Prueba_*` y dominio `briefingreq.duckdns.org`. Este
@@ -147,9 +147,9 @@ curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue
 Entrar a `https://rebajasreq.duckdns.org` con `prueba` y cargar `Book1.xlsx`: el historial anterior sigue y la carga
 nueva da OK. Pegar el resultado en el chat.
 
-**R.10 Restos** (pendiente): en duckdns.org borrar `briefingreq`. Borrar también `C:\briefREQ`, la prueba vieja, que
-ya no arranca y guarda en su `.env` la clave del login borrado. El Excel de prueba ya está a salvo en
-`C:\apps\Book1.xlsx` (copiado el 2026-12-03). Borrar también `C:\apps\rebajasREQ\logs\briefing.log`.
+**R.10 Restos** (hecho el 2026-12-03): en duckdns.org borrar `briefingreq`. Borrar también `C:\briefREQ`, la prueba
+vieja, que ya no arranca y guarda en su `.env` la clave del login borrado. El Excel de prueba quedó en
+`C:\apps\Book1.xlsx`. Borrar también `C:\apps\rebajasREQ\logs\briefing.log`.
 
 **R.11 Token de DuckDNS** (no se rota, decisión del responsable del 2026-12-03): la copia suelta
 `C:\win-acme-briefing\duckdns-token.txt` era legible por todos los usuarios del servidor (se borró con la carpeta).

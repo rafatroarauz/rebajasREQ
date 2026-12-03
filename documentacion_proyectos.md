@@ -104,7 +104,7 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 
 > **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. En el servidor se renombró el
 > 2026-12-03 (paso R de `guia_servidor.md`): servicio, carpeta, IIS, win-acme, login, objetos de prueba y dominio
-> usan ya los nombres nuevos. Quedan los restos del R.10 (`briefingreq` en DuckDNS y `C:\briefREQ`).
+> usan ya los nombres nuevos. Los restos (`briefingreq` en DuckDNS y `C:\briefREQ`) se borraron el mismo día (R.10).
 
 Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6, instancia por defecto; BD
 `Asignacion_Retiro_eq`). **Nada de REQ se modificó**: solo se crearon objetos nuevos.
@@ -117,7 +117,7 @@ Detrás del sitio de IIS `rebajasreq` y la granja de ARR `rebajasreq`, en **`htt
 certificado de Let's Encrypt validado por DNS con DuckDNS y renovación programada propia (`win-acme-rebajasreq`,
 cuenta ACME sin correo). Detalle en los pasos 5.2 y R de `guia_servidor.md`. La prueba anterior, que corría con
 `npm start` desde `C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el
-Python del perfil de `OPCWEB`; se borra en el R.10. Su `backend/.env` (solo en el servidor, fuera de git) era, con los
+Python del perfil de `OPCWEB`; se borró el 2026-12-03 (R.10). Su `backend/.env` (solo en el servidor, fuera de git) era, con los
 nombres de entonces:
 `DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,
 `SP_RETIRO=dbo.sp_Briefing_Prueba`, `STAGING_COLUMNA_AGENCIA=AGENCIA`, `SP_RETIRO_PARAM_AGENCIA=@Agencia`,
