@@ -102,20 +102,20 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 
 ## Estado de la prueba en el servidor de REQ (2026-10-16)
 
-> **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. Esta sección ya usa los nombres
-> nuevos, pero en el servidor siguen los viejos (servicio y carpeta `briefingREQ`, sitio/pool/granja `briefing`,
+> **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. Revisado el 2026-12-03:
+> en el servidor siguen los viejos (servicio y carpeta `briefingREQ`, sitio/pool/granja `briefing`,
 > `win-acme-briefing`, login `briefing_app`, objetos `Briefing_Prueba_*`, dominio `briefingreq.duckdns.org`) hasta
 > hacer el paso R de `guia_servidor.md`.
 
 Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6, instancia por defecto; BD
 `Asignacion_Retiro_eq`). **Nada de REQ se modificó**: solo se crearon objetos nuevos.
 
-**App** (desde el 2026-10-20): servicio de Windows `rebajasREQ` (NSSM, cuenta `LocalService`, un worker,
-`127.0.0.1:8001`) desde `C:\apps\rebajasREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
-**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://rebajasreq.duckdns.org`,
-pero staging y SP `RebajasREQ_Prueba_*`). Detrás del sitio de IIS `rebajasreq` y la granja de ARR `rebajasreq`, en
-**`https://rebajasreq.duckdns.org`**, con certificado de Let's Encrypt validado por DNS con DuckDNS y renovación
-programada propia (`win-acme-rebajasreq`). Detalle en el paso 5.2 de `guia_servidor.md`. La prueba anterior, que corría con `npm start` desde
+**App** (desde el 2026-10-20): servicio de Windows `briefingREQ` (NSSM, cuenta `LocalService`, un worker,
+`127.0.0.1:8001`) desde `C:\apps\briefingREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
+**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://briefingreq.duckdns.org`,
+pero staging y SP `Briefing_Prueba_*`). Detrás del sitio de IIS `briefing` y la granja de ARR `briefing`, en
+**`https://briefingreq.duckdns.org`**, con certificado de Let's Encrypt validado por DNS con DuckDNS y renovación
+programada propia (`win-acme-briefing`). Detalle en el paso 5.2 de `guia_servidor.md`. La prueba anterior, que corría con `npm start` desde
 `C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el Python del perfil de `OPCWEB`.
 Su `backend/.env` (solo en el servidor, fuera de git) era:
 `DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,

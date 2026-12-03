@@ -29,24 +29,26 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
 
 **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. El repo ya usa los nombres nuevos.
 En el servidor siguen los viejos (`briefingREQ`, `briefing`, `win-acme-briefing`, `briefing_app`, `Briefing_Prueba_*`,
-`briefingreq.duckdns.org`) hasta hacer el **paso R** de [guia_servidor.md](guia_servidor.md). El estado de abajo ya está
-escrito con los nombres nuevos.
+`briefingreq.duckdns.org`) hasta hacer el **paso R** de [guia_servidor.md](guia_servidor.md). «Dónde quedamos» usa los nombres
+que hay hoy en el servidor (revisado el 2026-12-03); las etapas usan los nuevos.
 - [ ] **R** Renombrar en el servidor (guía, R.1 a R.10): DuckDNS, servicio, carpeta, `010` + `005` + `000` (login
       nuevo `rebajasreq_app`), IIS, certificado y verificación. Va antes de la etapa 3.
 
-**Dónde quedamos (2026-10-20)**: el hosting en modo prueba está terminado. rebajasREQ responde en
-**`https://rebajasreq.duckdns.org`**, con su certificado y su renovación. La carga de `Book1.xlsx` con `prueba` dio
+**Dónde quedamos (revisado el 2026-12-03, solo lectura)**: el hosting en modo prueba está terminado. rebajasREQ responde en
+**`https://briefingreq.duckdns.org`**, con su certificado y su renovación. La carga de `Book1.xlsx` con `prueba` dio
 OK desde fuera. Lo siguiente es la ruta crítica (2.1 → etapa 3) y el 5.5. Estado del servidor:
-- servicio `rebajasREQ` (NSSM, `LocalService`) en marcha en `127.0.0.1:8001`, desde `C:\apps\rebajasREQ`, con
-  `.env.production` en modo prueba (`RebajasREQ_Prueba_*`); `/api/health` → 200;
-- Python 3.13.14 en `C:\Python313` (paquete NuGet) y NSSM en `C:\nssm`; tarea «rebajasREQ limpiar logs» creada;
-- sitio de IIS `rebajasreq` (pool `rebajasreq`, `C:\inetpub\rebajasreq`) y granja de ARR `rebajasreq` → `127.0.0.1:8001`,
-  timeout 5 min; bindings `http` y `https` de `rebajasreq.duckdns.org` (el 80 responde 301 hacia https). REQ sigue
+- servicio `briefingREQ` (NSSM, `LocalService`) en marcha en `127.0.0.1:8001`, desde `C:\apps\briefingREQ`, con
+  `.env.production` en modo prueba (`Briefing_Prueba_*`); `/api/health` → 200;
+- Python 3.13.14 en `C:\Python313` (paquete NuGet) y NSSM en `C:\nssm`; tarea «Briefing limpiar logs» creada;
+- sitio de IIS `briefing` (pool `briefing`, `C:\inetpub\briefing`) y granja de ARR `briefing` → `127.0.0.1:8001`,
+  timeout 5 min; bindings `http` y `https` de `briefingreq.duckdns.org` (el 80 responde 301 hacia https). REQ sigue
   igual (200 en https);
-- certificado de Let's Encrypt de `rebajasreq.duckdns.org`, emitido con `C:\win-acme-rebajasreq` (`ClientName`
-  `win-acme-rebajasreq`, `AllowDnsSubstitution` en `false`). La validación es por DNS (DNS-01): `scripts\duckdns_txt.ps1`
-  publica el TXT con el token guardado en `C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt`. La tarea
-  `win-acme-rebajasreq renew (...)` está en Ready y la próxima renovación es después del 2026-12-14;
+- certificado de Let's Encrypt de `briefingreq.duckdns.org`, emitido con `C:\win-acme-briefing` (`ClientName`
+  `win-acme-briefing`, `AllowDnsSubstitution` en `false`). La validación es por DNS (DNS-01): `scripts\duckdns_txt.ps1`
+  publica el TXT con el token guardado en `C:\ProgramData\win-acme-briefing\duckdns_token.txt`. La tarea
+  `win-acme-briefing renew (...)` está en Ready y la próxima renovación es después del 2026-12-14
+  (el certificado vence el 2027-01-18; IIS y las tareas no se revisaron el 12-03 por falta de consola de
+  administrador);
 - el puerto 80 del servidor solo responde desde América y España (filtro de red delante), por eso no se usa HTTP-01;
 - la prueba vieja (`C:\briefREQ\briefingREQ-main`, `npm start`) está parada y **no vuelve a arrancar**: el instalador de
   Python dejó incompleto el Python del perfil de `OPCWEB` (ver 4.2). Pendiente: desinstalar los restos de «Python

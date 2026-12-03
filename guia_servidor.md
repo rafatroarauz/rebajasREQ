@@ -303,7 +303,7 @@ Copy-Item C:\apps\rebajasREQ\deploy\iis\web.config C:\inetpub\rebajasreq\
 Probar `http://rebajasreq.duckdns.org/api/health` desde fuera: debe redirigir a HTTPS, que todavía falla. Es
 lo esperado hasta el 5.2.
 
-**5.2 Certificado con win-acme y renovación** (hecho el 2026-10-20). Copia propia de win-acme con otro
+**5.2 Certificado con win-acme y renovación** (hecho el 2026-10-20 con los nombres viejos; el paso R lo rehace). Copia propia de win-acme con otro
 `ClientName`: guarda sus renovaciones en `C:\ProgramData\win-acme-rebajasreq` y su tarea programada se llama
 `win-acme-rebajasreq renew (...)`, así que solo renueva rebajasREQ. `ConfigurationPath` tiene que quedar en `null` o vacío
 (en `C:\win-acme` está en `null`, revisado el 2026-10-20): si la copia trae una ruta, seguiría usando la carpeta de REQ.
@@ -360,7 +360,7 @@ Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object Task
 Get-ChildItem C:\ProgramData\win-acme-rebajasreq -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') } | ForEach-Object FullName
 & $ac list site rebajasreq   # http y https de rebajasreq.duckdns.org
 ```
-La cuenta ACME de `win-acme-rebajasreq` ya existe (2026-10-20, con el correo del responsable). En una instalación nueva
+La cuenta ACME creada el 2026-10-20 es la de `win-acme-briefing`. En una instalación nueva (también la del paso R)
 se agrega `--emailaddress` con un correo real. Si en la primera línea de salida de `wacs.exe` no aparece
 `win-acme-rebajasreq`, parar: está usando la configuración de REQ. win-acme ejecuta el script con `create`/`delete` y el
 nombre y valor del registro, y crea el binding 443 con SNI en el sitio `rebajasreq`. La redirección 80 → 443, HSTS y el
@@ -368,7 +368,7 @@ límite de subida ya vienen en el `web.config` (pasos 5.2 y 5.3).
 
 Resultado del 2026-10-20 (con los nombres de entonces): certificado emitido para `briefingreq.duckdns.org` (store `WebHosting`), binding
 `https/*:443:briefingreq.duckdns.org` en el sitio `briefing`, renovación guardada (la próxima, después del
-2026-12-14) y tarea `win-acme-rebajasreq renew (...)` en Ready. Desde fuera respondieron http → https, `/api/health` y
+2026-12-14) y tarea `win-acme-briefing renew (...)` en Ready. Desde fuera respondieron http → https, `/api/health` y
 REQ; la carga de `Book1.xlsx` con `prueba` quedó OK.
 
 **Si se cambia el dominio** (como el paso de `briefing.pickupec` a `briefingreq` del 2026-10-20), en el sitio y en la app:
