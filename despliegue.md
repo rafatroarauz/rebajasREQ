@@ -27,28 +27,31 @@ Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; �
 | 6 Puesta en marcha | 15 % | 0 % | Limpieza, usuarios, prueba de humo, piloto, monitoreo |
 | **Total** | | **~70 %** | Lo que falta es casi todo trabajo en el servidor (responsable) |
 
-**Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. El repo ya usa los nombres nuevos.
-En el servidor siguen los viejos (`briefingREQ`, `briefing`, `win-acme-briefing`, `briefing_app`, `Briefing_Prueba_*`,
-`briefingreq.duckdns.org`) hasta hacer el **paso R** de [guia_servidor.md](guia_servidor.md). «Dónde quedamos» usa los nombres
-que hay hoy en el servidor (revisado el 2026-12-03); las etapas usan los nuevos.
-- [ ] **R** Renombrar en el servidor (guía, R.1 a R.10): DuckDNS, servicio, carpeta, `010` + `005` + `000` (login
-      nuevo `rebajasreq_app`), IIS, certificado y verificación. Va antes de la etapa 3.
+**Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. En el servidor se renombró el
+**2026-12-03** (paso R de [guia_servidor.md](guia_servidor.md), R.1 a R.9; resultado y desvíos en la guía).
+- [x] **R** (2026-12-03) Renombrar en el servidor: DuckDNS, servicio, carpeta, `010` + `005` + `000` (login nuevo
+      `rebajasreq_app`), IIS, certificado y verificación desde fuera (carga de `Book1.xlsx` en OK, historial intacto).
+- [ ] **R.10** Restos: borrar `briefingreq` en DuckDNS y `C:\briefREQ` (`Book1.xlsx` ya está copiado en
+      `C:\apps\Book1.xlsx`) y `C:\apps\rebajasREQ\logs\briefing.log`.
+- [ ] **R.11** Rotar el token de DuckDNS: hubo una copia suelta (`C:\win-acme-briefing\duckdns-token.txt`, borrada el
+      2026-12-03) legible por todos los usuarios del servidor. Después, actualizar
+      `C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt` y repetir la prueba del TXT (guía, R.8c).
 
-**Dónde quedamos (revisado el 2026-12-03, solo lectura)**: el hosting en modo prueba está terminado. rebajasREQ responde en
-**`https://briefingreq.duckdns.org`**, con su certificado y su renovación. La carga de `Book1.xlsx` con `prueba` dio
+**Dónde quedamos (2026-12-03, después del paso R)**: el hosting en modo prueba está terminado. rebajasREQ responde en
+**`https://rebajasreq.duckdns.org`**, con su certificado y su renovación. La carga de `Book1.xlsx` con `prueba` dio
 OK desde fuera. Lo siguiente es la ruta crítica (2.1 → etapa 3) y el 5.5. Estado del servidor:
-- servicio `briefingREQ` (NSSM, `LocalService`) en marcha en `127.0.0.1:8001`, desde `C:\apps\briefingREQ`, con
-  `.env.production` en modo prueba (`Briefing_Prueba_*`); `/api/health` → 200;
-- Python 3.13.14 en `C:\Python313` (paquete NuGet) y NSSM en `C:\nssm`; tarea «Briefing limpiar logs» creada;
-- sitio de IIS `briefing` (pool `briefing`, `C:\inetpub\briefing`) y granja de ARR `briefing` → `127.0.0.1:8001`,
-  timeout 5 min; bindings `http` y `https` de `briefingreq.duckdns.org` (el 80 responde 301 hacia https). REQ sigue
-  igual (200 en https);
-- certificado de Let's Encrypt de `briefingreq.duckdns.org`, emitido con `C:\win-acme-briefing` (`ClientName`
-  `win-acme-briefing`, `AllowDnsSubstitution` en `false`). La validación es por DNS (DNS-01): `scripts\duckdns_txt.ps1`
-  publica el TXT con el token guardado en `C:\ProgramData\win-acme-briefing\duckdns_token.txt`. La tarea
-  `win-acme-briefing renew (...)` está en Ready y la próxima renovación es después del 2026-12-14
-  (el certificado vence el 2027-01-18; IIS y las tareas no se revisaron el 12-03 por falta de consola de
-  administrador);
+- servicio `rebajasREQ` (NSSM, `LocalService`) en marcha en `127.0.0.1:8001`, desde `C:\apps\rebajasREQ`, con
+  `.env.production` en modo prueba (`rebajasreq_app`, `RebajasREQ_Prueba_*`); `/api/health` → 200;
+- Python 3.13.14 en `C:\Python313` (paquete NuGet) y NSSM en `C:\nssm`; tarea «rebajasREQ limpiar logs» creada;
+- sitio de IIS `rebajasreq` (id 3, pool `rebajasreq`, `C:\inetpub\rebajasreq`) y granja de ARR `rebajasreq` →
+  `127.0.0.1:8001`, timeout 5 min; bindings `http` y `https` de `rebajasreq.duckdns.org` (el 80 responde 301 hacia
+  https). Sin reglas globales de rewrite. REQ sigue igual (200 en https);
+- certificado de Let's Encrypt de `rebajasreq.duckdns.org` (vence el 2027-03-03), emitido con `C:\win-acme-rebajasreq`
+  (`ClientName` `win-acme-rebajasreq`, `AllowDnsSubstitution` en `false`), con una cuenta ACME nueva **sin correo**.
+  La validación es por DNS (DNS-01): `scripts\duckdns_txt.ps1` publica el TXT con el token guardado en
+  `C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt`. La tarea `win-acme-rebajasreq renew (...)` está en Ready y
+  la próxima renovación es después del 2027-01-27. Let's Encrypt ya no avisa por correo de vencimientos: el aviso de
+  una renovación fallida va en el monitoreo (6.5);
 - el puerto 80 del servidor solo responde desde América y España (filtro de red delante), por eso no se usa HTTP-01;
 - la prueba vieja (`C:\briefREQ\briefingREQ-main`, `npm start`) está parada y **no vuelve a arrancar**: el instalador de
   Python dejó incompleto el Python del perfil de `OPCWEB` (ver 4.2). Pendiente: desinstalar los restos de «Python
@@ -56,7 +59,7 @@ OK desde fuera. Lo siguiente es la ruta crítica (2.1 → etapa 3) y el 5.5. Est
 - el servidor está detrás de NAT (`192.168.10.3` → `190.56.16.75`) y no llega a su propia IP pública: las pruebas con el
   nombre público se hacen desde fuera (p. ej. un celular con datos), o desde el servidor contra `127.0.0.1` con `Host`.
 
-Ruta crítica: **R → 2.1 (resumen a REQ y ventana) → etapa 3 → 6.0 → etapa 6**. Las etapas 4 y 5 (hosting) **no esperan
+Ruta crítica: **2.1 (resumen a REQ y ventana) → etapa 3 → 6.0 → etapa 6**. Las etapas 4 y 5 (hosting) **no esperan
 a la 3**: se montan ya en modo prueba, contra los objetos `RebajasREQ_Prueba_*` (sección «Montar el hosting ya» de
 [guia_servidor.md](guia_servidor.md)). No se usa Vercel: el backend tiene que llegar al SQL Server del servidor, que
 no está abierto a Internet, y la app guarda estado en memoria con un solo worker.
@@ -157,8 +160,9 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       reintento.
 - [ ] **6.4** Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.
       Revisar destino y asignación con las queries del paso 1.4.
-- [ ] **6.5** Monitoreo: tarea programada contra `/api/health`, queries de `AppCargas`, logs las primeras 24 h y
-      respaldo de las tablas `App*`.
+- [ ] **6.5** Monitoreo: tarea programada contra `/api/health`, queries de `AppCargas`, logs las primeras 24 h,
+      respaldo de las tablas `App*` y aviso si falla la renovación del certificado (la cuenta ACME no tiene correo y
+      Let's Encrypt ya no avisa de vencimientos).
 
 ## Ya hecho
 - [x] Código terminado (2026-10-19): agencia desde el Excel, límite de login, `/api/health`, sin `/docs` en producción,

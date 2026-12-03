@@ -1,7 +1,7 @@
 # rebajasREQ
 
-> Hasta el 2026-11-26 se llamó **Briefing** (`briefingREQ`). El cambio de nombre en el servidor es el paso R de
-> [guia_servidor.md](guia_servidor.md).
+> Hasta el 2026-11-26 se llamó **Briefing** (`briefingREQ`). En el servidor se renombró el 2026-12-03 (paso R de
+> [guia_servidor.md](guia_servidor.md)).
 
 Las **agencias suben el Excel con sus rebajas actualizadas**; los datos caen en una tabla de staging de SQL Server, se
 ejecuta un SP y este actualiza la base de **otra aplicación que usan las agencias**, para que tenga la información al día.

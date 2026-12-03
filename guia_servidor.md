@@ -4,11 +4,13 @@ Comandos para el responsable en `OPERACIONES-WEB`, en orden. SQL en SSMS como `s
 administrador**. Lo que pide pegar el resultado se pega en el chat para revisarlo. Nada de esto modifica objetos,
 código ni configuración de REQ.
 
-## Paso R — Renombrar a rebajasREQ (hacer primero)
-El 2026-11-26 la app pasó de llamarse **Briefing** a **rebajasREQ**. El repo ya usa los nombres nuevos. En el
-servidor todavía están los viejos, montados el 2026-10-20: servicio `briefingREQ`, carpeta `C:\apps\briefingREQ`,
-sitio/pool/granja `briefing`, `C:\win-acme-briefing`, login `briefing_app`, tablas `Briefing_Prueba_*` y dominio
-`briefingreq.duckdns.org`. Este paso los cambia. La app queda caída unos 30 min. Pegar los comandos **de a uno**.
+## Paso R — Renombrar a rebajasREQ (hecho el 2026-12-03, salvo el R.10)
+El 2026-11-26 la app pasó de llamarse **Briefing** a **rebajasREQ**. En el servidor seguían los nombres viejos,
+montados el 2026-10-20: servicio `briefingREQ`, carpeta `C:\apps\briefingREQ`, sitio/pool/granja `briefing`,
+`C:\win-acme-briefing`, login `briefing_app`, tablas `Briefing_Prueba_*` y dominio `briefingreq.duckdns.org`. Este
+paso los cambió el 2026-12-03 (resultado al final del paso). La app quedó caída unas 2 h 15 min (de 17:50 a
+20:04), por los tropiezos que se cuentan en «Resultado del 2026-12-03». Pegar los comandos **de a uno**. Los comandos
+de abajo ya incluyen lo que se corrigió ese día.
 
 | Viejo | Nuevo |
 |---|---|
@@ -37,6 +39,13 @@ schtasks /Delete /TN "Briefing limpiar logs" /F
 2. `backend\sql\pruebas\005_prueba_remoto.sql`: crea `dbo.sp_RebajasREQ_Prueba` (las tablas ya existen y se saltan).
 3. `backend\sql\000_login_rebajasreq_app.sql`, con una **clave nueva** en lugar de `CAMBIA_ESTA_CLAVE` (en una copia
    que no se commitea). Solo deben quedar «Pendiente» los objetos reales `007` y `008`.
+   - El login se crea con `CHECK_POLICY = ON`: la clave tiene que cumplir la política de Windows (12 caracteres o más,
+     con mayúsculas, minúsculas, números y símbolos). Si no, falla con `Msg 15118` y no se crea nada; el script se puede
+     repetir.
+   - Evitar `'` `"` `}` `;` `#` `=` `$`, espacios y `\`: rompen el SQL, el `.env` o el `PWD={...}` de la conexión.
+   - Con la misma política, **unos pocos intentos fallidos bloquean el login** (en el log de SQL: «The account is
+     currently locked out»). Para desbloquearlo y dejar la clave igual a la del `.env`, copiar el valor de
+     `DB_PASSWORD` y correr `ALTER LOGIN [rebajasreq_app] WITH PASSWORD = N'<clave del .env>' UNLOCK;`.
 
 **R.4 Carpeta, repo y build**
 ```powershell
@@ -90,9 +99,12 @@ Remove-Item C:\inetpub\briefing -Recurse -Force
 Debe quedar el `Default Web Site` de REQ igual y el sitio `rebajasreq` con el binding http.
 
 **R.8 Certificado nuevo y quitar la renovación vieja.** Igual que el 5.2, con otra copia de win-acme. La cuenta ACME
-es nueva: `<correo>` es un correo real del responsable (Let's Encrypt avisa ahí si una renovación falla).
+es nueva y se crea **sin correo** (decisión del 2026-12-03): Let's Encrypt ya no avisa de vencimientos por correo, así
+que el aviso de una renovación fallida va en el monitoreo (6.5). Si se quiere un correo, agregar
+`"--emailaddress", "<correo>"` a `$a`. La copia excluye `duckdns-token.txt`, una copia suelta del token que había en la
+carpeta del programa, legible por todos los usuarios (robocopy devuelve 1 cuando copia bien).
 ```powershell
-Copy-Item C:\win-acme-briefing C:\win-acme-rebajasreq -Recurse
+robocopy C:\win-acme-briefing C:\win-acme-rebajasreq /E /XF duckdns-token.txt
 cd C:\win-acme-rebajasreq
 $cfg = (Get-Content settings.json -Raw) -replace '"ClientName":\s*"win-acme-briefing"', '"ClientName": "win-acme-rebajasreq"'
 [IO.File]::WriteAllText("C:\win-acme-rebajasreq\settings.json", $cfg)
@@ -109,13 +121,16 @@ powershell -ExecutionPolicy Bypass -File $dns delete $dom "_acme-challenge.$dom"
 $id = & $ac list site rebajasreq /text:id
 $a = @("--source", "iis", "--siteid", $id, "--host", $dom)
 $a += @("--validationmode", "dns-01", "--validation", "script")
-$a += @("--dnsscript", $dns, "--installation", "iis", "--accepttos", "--emailaddress", "<correo>")
+$a += @("--dnsscript", $dns, "--installation", "iis", "--accepttos")
 .\wacs.exe @a
-.\wacs.exe --setuptaskscheduler
+cd C:\apps
 ```
-Si la primera línea de salida de `wacs.exe` no dice `win-acme-rebajasreq`, parar. Con el certificado ya emitido,
-quitar lo viejo:
+Si la salida de `wacs.exe` no menciona `C:\ProgramData\win-acme-rebajasreq` y la tarea `win-acme-rebajasreq renew`,
+parar. `wacs.exe` crea la tarea de renovación solo: no hace falta `--setuptaskscheduler`. Con el certificado ya
+emitido, quitar lo viejo. El enlace SSL de `briefingreq` queda en http.sys aunque se borre el sitio, así que se quita
+antes que el certificado:
 ```powershell
+netsh http delete sslcert hostnameport=briefingreq.duckdns.org:443
 Get-ScheduledTask | Where-Object TaskName -like "win-acme-briefing*" | Unregister-ScheduledTask -Confirm:$false
 Remove-Item C:\win-acme-briefing, C:\ProgramData\win-acme-briefing -Recurse -Force
 Get-ChildItem Cert:\LocalMachine\WebHosting | Where-Object Subject -like "*briefingreq*" | Remove-Item
@@ -132,8 +147,34 @@ curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue
 Entrar a `https://rebajasreq.duckdns.org` con `prueba` y cargar `Book1.xlsx`: el historial anterior sigue y la carga
 nueva da OK. Pegar el resultado en el chat.
 
-**R.10 Restos**: en duckdns.org borrar `briefingreq`. Borrar también `C:\briefREQ`, la prueba vieja, que ya no
-arranca y guarda en su `.env` la clave del login borrado.
+**R.10 Restos** (pendiente): en duckdns.org borrar `briefingreq`. Borrar también `C:\briefREQ`, la prueba vieja, que
+ya no arranca y guarda en su `.env` la clave del login borrado. El Excel de prueba ya está a salvo en
+`C:\apps\Book1.xlsx` (copiado el 2026-12-03). Borrar también `C:\apps\rebajasREQ\logs\briefing.log`.
+
+**R.11 Rotar el token de DuckDNS** (pendiente): la copia suelta `C:\win-acme-briefing\duckdns-token.txt` era legible
+por todos los usuarios del servidor (se borró con la carpeta). En duckdns.org generar un token nuevo, pegarlo en
+`C:\ProgramData\win-acme-rebajasreq\duckdns_token.txt` (Bloc de notas, como administrador) y repetir la prueba del TXT
+(los tres comandos `create` / `nslookup` / `delete` del R.8).
+
+**Resultado del 2026-12-03** (R.1 a R.9):
+- Servicio `rebajasREQ` (`LocalService`, `127.0.0.1:8001`) desde `C:\apps\rebajasREQ`; `/api/health` → 200; tarea
+  «rebajasREQ limpiar logs» en Ready.
+- BD: `RebajasREQ_Prueba_Staging`, `RebajasREQ_Prueba_Destino`, `sp_RebajasREQ_Prueba` y el login `rebajasreq_app`;
+  `briefing_app` borrado. Las PK automáticas de las dos tablas siguen llamándose `PK__Briefing__*` (renombrar una tabla
+  no las cambia; nada las usa y se dejaron así).
+- IIS: sitio `rebajasreq` (id 3), pool y granja `rebajasreq`; sin reglas globales; `briefing` borrado. REQ igual.
+- Certificado `rebajasreq.duckdns.org` (vence el 2027-03-03, próxima renovación después del 2027-01-27), tarea
+  `win-acme-rebajasreq renew (...)` en Ready. El certificado, la tarea, las carpetas y el enlace SSL de `briefingreq`
+  se borraron.
+- Desde fuera: 80 → 301, `/api/health` → `{"ok":true}`, REQ → 200, y `X-Forwarded-For` llega a la app. Con `prueba`
+  (clave cambiada ese día con `create_user`): historial anterior intacto y carga de `Book1.xlsx` en OK.
+
+Tropiezos y cómo se resolvieron:
+- El `000` falló por una clave que no cumplía la política; al repetirlo, la clave del `.env` no coincidió y el login
+  quedó bloqueado. Se resolvió con `ALTER LOGIN ... UNLOCK` (ver R.3).
+- `git pull`/`git fetch` desde una sesión sin consola interactiva fallan por credenciales (`terminal prompts
+  disabled`): correrlos en una consola normal.
+- Desde una sesión dentro del servidor el nombre público no carga (NAT): la prueba del R.9 va desde fuera.
 
 ## Montar el hosting ya, en modo prueba (no espera a REQ)
 El hosting (servicio + IIS + HTTPS) no depende de la etapa 3. Se monta ahora apuntando a los objetos
@@ -145,8 +186,8 @@ El hosting (servicio + IIS + HTTPS) no depende de la etapa 3. Se monta ahora apu
    SP_RETIRO_PARAM_ARCHIVO=
    SP_RETIRO_PARAM_USUARIO=
    ```
-   `DB_PASSWORD` es la clave actual de `rebajasreq_app` (la del `backend\.env` de la prueba en
-   `C:\briefREQ\briefingREQ-main`). Copiar también su `DB_TRUST_SERVER_CERTIFICATE`.
+   `DB_PASSWORD` es la clave actual de `rebajasreq_app` (la del paso R.3). Si SQL Server no tiene un certificado
+   válido, `DB_TRUST_SERVER_CERTIFICATE=yes` (así está en el servidor).
 2. Hacer los pasos **5.1 y 5.2**, y probar como en «Verificación» del 5.2.
 3. Entrar a `https://rebajasreq.duckdns.org` con el usuario `prueba` y cargar `Book1.xlsx`. El historial debe
    mostrar OK.
@@ -361,16 +402,18 @@ Get-ScheduledTask | Where-Object TaskName -like "win-acme*" | Select-Object Task
 Get-ChildItem C:\ProgramData\win-acme-rebajasreq -Recurse | Where-Object { $_.Name.EndsWith('renewal.json') } | ForEach-Object FullName
 & $ac list site rebajasreq   # http y https de rebajasreq.duckdns.org
 ```
-La cuenta ACME creada el 2026-10-20 es la de `win-acme-briefing`. En una instalación nueva (también la del paso R)
-se agrega `--emailaddress` con un correo real. Si en la primera línea de salida de `wacs.exe` no aparece
-`win-acme-rebajasreq`, parar: está usando la configuración de REQ. win-acme ejecuta el script con `create`/`delete` y el
+La cuenta ACME de hoy es la que creó el paso R el 2026-12-03, sin correo. Para usar un correo en una instalación
+nueva, agregar `--emailaddress`; Let's Encrypt ya no avisa de vencimientos por correo, así que el aviso de una
+renovación fallida va en el monitoreo (6.5). Si la salida de `wacs.exe` no menciona `C:\ProgramData\win-acme-rebajasreq`,
+parar: está usando la configuración de REQ. win-acme ejecuta el script con `create`/`delete` y el
 nombre y valor del registro, y crea el binding 443 con SNI en el sitio `rebajasreq`. La redirección 80 → 443, HSTS y el
 límite de subida ya vienen en el `web.config` (pasos 5.2 y 5.3).
 
 Resultado del 2026-10-20 (con los nombres de entonces): certificado emitido para `briefingreq.duckdns.org` (store `WebHosting`), binding
 `https/*:443:briefingreq.duckdns.org` en el sitio `briefing`, renovación guardada (la próxima, después del
 2026-12-14) y tarea `win-acme-briefing renew (...)` en Ready. Desde fuera respondieron http → https, `/api/health` y
-REQ; la carga de `Book1.xlsx` con `prueba` quedó OK.
+REQ; la carga de `Book1.xlsx` con `prueba` quedó OK. El 2026-12-03 el paso R lo rehízo con los nombres nuevos
+(resultado al final del paso R).
 
 **Si se cambia el dominio** (como el paso de `briefing.pickupec` a `briefingreq` del 2026-10-20), en el sitio y en la app:
 ```powershell

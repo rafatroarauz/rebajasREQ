@@ -102,22 +102,23 @@ Asignación ──► Excel (.xlsx) ──► [entrega manual] ──► Agencia
 
 ## Estado de la prueba en el servidor de REQ (2026-10-16)
 
-> **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. Revisado el 2026-12-03:
-> en el servidor siguen los viejos (servicio y carpeta `briefingREQ`, sitio/pool/granja `briefing`,
-> `win-acme-briefing`, login `briefing_app`, objetos `Briefing_Prueba_*`, dominio `briefingreq.duckdns.org`) hasta
-> hacer el paso R de `guia_servidor.md`.
+> **Cambio de nombre (2026-11-26)**: la app pasó de **Briefing** a **rebajasREQ**. En el servidor se renombró el
+> 2026-12-03 (paso R de `guia_servidor.md`): servicio, carpeta, IIS, win-acme, login, objetos de prueba y dominio
+> usan ya los nombres nuevos. Quedan los restos del R.10 (`briefingreq` en DuckDNS y `C:\briefREQ`).
 
 Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6, instancia por defecto; BD
 `Asignacion_Retiro_eq`). **Nada de REQ se modificó**: solo se crearon objetos nuevos.
 
-**App** (desde el 2026-10-20): servicio de Windows `briefingREQ` (NSSM, cuenta `LocalService`, un worker,
-`127.0.0.1:8001`) desde `C:\apps\briefingREQ`, con Python 3.13.14 en `C:\Python313` y `backend\.env.production`
-**en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://briefingreq.duckdns.org`,
-pero staging y SP `Briefing_Prueba_*`). Detrás del sitio de IIS `briefing` y la granja de ARR `briefing`, en
-**`https://briefingreq.duckdns.org`**, con certificado de Let's Encrypt validado por DNS con DuckDNS y renovación
-programada propia (`win-acme-briefing`). Detalle en el paso 5.2 de `guia_servidor.md`. La prueba anterior, que corría con `npm start` desde
-`C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el Python del perfil de `OPCWEB`.
-Su `backend/.env` (solo en el servidor, fuera de git) era:
+**App** (desde el 2026-10-20; nombres nuevos desde el 2026-12-03): servicio de Windows `rebajasREQ` (NSSM, cuenta
+`LocalService`, un worker, `127.0.0.1:8001`) desde `C:\apps\rebajasREQ`, con Python 3.13.14 en `C:\Python313` y
+`backend\.env.production` **en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`,
+`FRONTEND_ORIGIN=https://rebajasreq.duckdns.org`, login `rebajasreq_app`, pero staging y SP `RebajasREQ_Prueba_*`).
+Detrás del sitio de IIS `rebajasreq` y la granja de ARR `rebajasreq`, en **`https://rebajasreq.duckdns.org`**, con
+certificado de Let's Encrypt validado por DNS con DuckDNS y renovación programada propia (`win-acme-rebajasreq`,
+cuenta ACME sin correo). Detalle en los pasos 5.2 y R de `guia_servidor.md`. La prueba anterior, que corría con
+`npm start` desde `C:\briefREQ\briefingREQ-main`, está parada y ya no arranca, porque el instalador de Python dañó el
+Python del perfil de `OPCWEB`; se borra en el R.10. Su `backend/.env` (solo en el servidor, fuera de git) era, con los
+nombres de entonces:
 `DB_SERVER=OPERACIONES-WEB`, `DB_NAME=Asignacion_Retiro_eq`, `DB_USER=briefing_app`, `STAGING_TABLA=dbo.Briefing_Prueba_Staging`,
 `SP_RETIRO=dbo.sp_Briefing_Prueba`, `STAGING_COLUMNA_AGENCIA=AGENCIA`, `SP_RETIRO_PARAM_AGENCIA=@Agencia`,
 `APP_ENV=development`, `COOKIE_SECURE=false`, `FRONTEND_ORIGIN=http://localhost:8001`. Usuario de la app: `prueba`.
@@ -127,7 +128,7 @@ Su `backend/.env` (solo en el servidor, fuera de git) era:
 | Script | Qué hace |
 |---|---|
 | `000_login_rebajasreq_app.sql` | Login/usuario `rebajasreq_app` con permisos mínimos. Se corre antes y **otra vez después** de crear los objetos (los GRANT se saltan lo que aún no existe). En el repo la clave es el placeholder `CAMBIA_ESTA_CLAVE`: se cambia al ejecutarlo, nunca se commitea. |
-| `010_renombrar_a_rebajasreq.sql` | Una sola vez (paso R): renombra `Briefing_Prueba_*` a `RebajasREQ_Prueba_*` y borra `sp_Briefing_Prueba` y el login `briefing_app`. Con el servicio parado; después van el `005` y el `000`. |
+| `010_renombrar_a_rebajasreq.sql` | Una sola vez (paso R): renombra `Briefing_Prueba_*` a `RebajasREQ_Prueba_*` y borra `sp_Briefing_Prueba` y el login `briefing_app`. Con el servicio parado; después van el `005` y el `000`. Ejecutado el 2026-12-03. |
 | `001`, `002`, `004` | `dbo.AppUsuarios`, `dbo.AppCargas` (bitácora) y su columna `Agencia`. |
 | `pruebas/003_prueba_local.sql` | Solo bases locales (hace `DROP TABLE`). **No** correr en la BD de REQ. |
 | `pruebas/005_prueba_remoto.sql` | `RebajasREQ_Prueba_Staging`, `RebajasREQ_Prueba_Destino`, `sp_RebajasREQ_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
@@ -182,8 +183,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
   - certificado de Let's Encrypt emitido con win-acme, **sin renovación programada** (vence el 2027-01-12);
   - el firewall solo abre 80 y 443.
   rebajasREQ está en un sitio propio de IIS, con el dominio `rebajasreq.duckdns.org`. Al principio se pensó en
-  `briefing.pickupec.duckdns.org`, pero `pickupec` es de otra cuenta de DuckDNS; del 2026-10-20 al 2026-11-26 fue
-  `briefingreq.duckdns.org`.
+  `briefing.pickupec.duckdns.org`, pero `pickupec` es de otra cuenta de DuckDNS; del 2026-10-20 al 2026-12-03 (en el
+  servidor) fue `briefingreq.duckdns.org`.
   El puerto 80 solo responde desde América y España, así que el certificado se valida por DNS (DNS-01) y no por HTTP.
   Hosting (2026-10-19): en este mismo servidor, montado ya en modo prueba (contra `RebajasREQ_Prueba_*`); no en
   Vercel, que no llegaría a la BD (1433 cerrado) ni conserva el estado en memoria de la app.
