@@ -23,25 +23,35 @@ de usuarios y etapa 3). Lo aprendido ese día, por si se repite:
 - git no tiene usuario configurado en el servidor: commitear con
   `-c user.name="Rafael" -c user.email="239631214+rafatroarauz@users.noreply.github.com"`.
 
-## Próxima sesión: retomar aquí (estado al 2026-12-03, 23:30)
+## Próxima sesión: retomar aquí (estado al 2026-12-04, 01:05 UTC)
 **REQ dio el OK para la etapa 3 el 2026-12-03.** Pasos hechos ese día: R completo, 5.5 y 2.1 avisados a REQ, gestión de
-usuarios en producción (commit `0834603`, usuario `admin` creado y probado). Lo siguiente, en orden y de a uno:
-1. **Paso B** (responsable, navegador): subir a `https://rebajasreq.duckdns.org` (cualquier usuario; sigue en modo
-   prueba) **exactamente** `SMART LEGAL_Rebaja_Retiro_equipos_20261202.xlsx`, el último Excel que cargó REQ para
-   SMART LEGAL (43 924 filas, un lote, cargado el 2026-12-02 14:16 UTC). En la vista previa debe decir
-   **SMART LEGAL (43 924 filas)**; si no, no confirmar. Hoy la staging de prueba tiene las 50 449 filas de
-   `Book1.xlsx`, que no coinciden. Si REQ volvió a cargar SMART LEGAL, subir ese Excel nuevo (consulta 2 de abajo).
-2. **Paso C** (SSMS como `sa`): `007_staging_real.sql`, `008_sp_real.sql` y otra vez la copia local del `000` (el login
-   ya existe: solo aplica los GRANT; no cambia la clave). Del `000` solo deben salir mensajes sin «Pendiente».
-3. **Paso D**: `pruebas/009_prueba_controlada.sql` y pegar mensajes y tablas a) a d) para revisarlos (lo esperado está
+usuarios en producción (commit `0834603`, usuario `admin` creado y probado), paso A y **paso C (3.2)**, terminado el
+2026-12-04 a la 01:03 UTC. Lo siguiente, en orden y de a uno:
+1. **Paso B** (responsable, navegador; el encargado consigue el Excel el 2026-12-04): subir a
+   `https://rebajasreq.duckdns.org` (cualquier usuario; sigue en modo prueba) **exactamente**
+   `SMART LEGAL_Rebaja_Retiro_equipos_20261202.xlsx`, el último Excel que cargó REQ para SMART LEGAL (43 924 filas, un
+   lote, cargado el 2026-12-02 14:16 UTC por el usuario `SMART LEGAL`; confirmado otra vez el 2026-12-03 23:34 UTC).
+   **No se encontró en el servidor** (búsqueda por nombre el 2026-12-03, en las carpetas legibles por `OPCWEB`). Hay que
+   pedírselo a SMART LEGAL, a Cobranza o a REQ. En la vista previa debe decir **SMART LEGAL (43 924 filas)**; si no,
+   no confirmar. Hoy la staging de prueba tiene las 50 449 filas de `Book1.xlsx`, que no coinciden. Si REQ volvió a
+   cargar SMART LEGAL, subir ese Excel nuevo (consulta 2 de abajo).
+2. **Paso D**: `pruebas/009_prueba_controlada.sql` y pegar mensajes y tablas a) a d) para revisarlos (lo esperado está
    en el 3.3 de [guia_servidor.md](guia_servidor.md)).
-4. Si el `009` sale bien y REQ lo confirma: 6.0 (`.env.production` a los objetos reales y reiniciar), 6.1, 6.2
+3. Si el `009` sale bien y REQ lo confirma: 6.0 (`.env.production` a los objetos reales y reiniciar), 6.1, 6.2
    (usuarios reales desde la pantalla Usuarios; desactivar `prueba`), 6.3, piloto 6.4 (SMART LEGAL deja de cargar por
    REQ) y después el 3.4.
 
+**Paso C (3.2), resultado**: `007` y `008` sin errores; la staging real está vacía. Después faltaban los GRANT
+de los objetos reales (no se confirmó si el `000` no se corrió o si la copia local es anterior al bloque «Producción
+(007/008)»), así que se aplicaron a mano los dos GRANT de ese bloque. `rebajasreq_app` tiene ahora 14 permisos: `AppCargas` y `AppUsuarios` (SELECT,
+INSERT, UPDATE), `RebajasREQ_Prueba_Staging` y `RebajasREQ_Staging_Rebaja` (SELECT, INSERT, DELETE),
+`sp_RebajasREQ_Prueba` y `sp_RebajasREQ_Aplicar_Rebaja` (EXECUTE). Antes del 3.4, comprobar que la copia local del `000`
+trae ese bloque.
+
 **Respaldo**: el COPY_ONLY del 2026-12-03 terminó a las **16:31** (hora del servidor). El `009` lo acepta hasta el
-**2026-12-04 a las 16:31**; después hay que hacer otro (3.1). Estado de la BD al 2026-12-03 23:21 (paso A):
-staging y SP reales sin crear, sin tablas `RebajasREQ_Prueba_Respaldo_*`. Para revisarlo de nuevo (solo lectura):
+**2026-12-04 a las 16:31**: si el Excel llega más tarde, antes del `009` hay que hacer otro respaldo (3.1). Estado de
+la BD al 2026-12-04 01:03 UTC: staging real (vacía) y SP real creados, sin tablas `RebajasREQ_Prueba_Respaldo_*`.
+Para revisarlo de nuevo (solo lectura):
 ```sql
 USE [Asignacion_Retiro_eq];
 SELECT TOP 3 backup_start_date, backup_finish_date, type, is_copy_only
@@ -137,8 +147,9 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       y `RESTORE VERIFYONLY ... WITH CHECKSUM`. Copiar el `.bak` fuera del servidor. ⚠️ El último completo es del
       2026-07-28 y el log (modelo FULL sin respaldos de log) ocupa 14,7 GB: este respaldo no lo reduce; avisar a
       quien administre la BD.
-- [ ] **3.2** Ejecutar `007_staging_real.sql`, `008_sp_real.sql` y otra vez `000_login_rebajasreq_app.sql` (ya trae los
-      GRANT de los objetos reales).
+- [x] **3.2** (2026-12-04 01:03 UTC) Ejecutar `007_staging_real.sql`, `008_sp_real.sql` y otra vez
+      `000_login_rebajasreq_app.sql` (ya trae los GRANT de los objetos reales). Los dos GRANT del
+      bloque «Producción (007/008)» se aplicaron a mano (ver «Próxima sesión»).
 - [ ] **3.3** Prueba controlada `pruebas/009_prueba_controlada.sql`, en una ventana acordada con REQ y **antes** de
       vaciar la staging de prueba con el `006`. Lo que revisa:
       - que haya un respaldo completo de menos de 24 h;

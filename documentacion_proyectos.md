@@ -137,11 +137,12 @@ nombres de entonces:
 | `pruebas/005_prueba_remoto.sql` | `RebajasREQ_Prueba_Staging`, `RebajasREQ_Prueba_Destino`, `sp_RebajasREQ_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
 | `pruebas/006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
 | `pruebas/009_prueba_controlada.sql` | Prueba del SP real (paso 3.3 de `despliegue.md`): reaplica a SMART LEGAL las filas del último Excel que cargó REQ (subido antes a rebajasREQ en modo prueba; el script comprueba que el contenido coincida) y compara el destino y la asignación con un respaldo propio (`RebajasREQ_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
-| `007_staging_real.sql` | **Borrador, sin ejecutar.** `dbo.RebajasREQ_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
-| `008_sp_real.sql` | **Borrador, sin ejecutar.** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
+| `007_staging_real.sql` | **Ejecutado el 2026-12-04 (3.2).** `dbo.RebajasREQ_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
+| `008_sp_real.sql` | **Ejecutado el 2026-12-04 (3.2): SP creado, la app aún no lo usa (modo prueba).** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
 
 **Permisos de `rebajasreq_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `RebajasREQ_Prueba_Staging`
-(SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Prueba`. A `RebajasREQ_Prueba_Destino` no tiene acceso directo: lo escribe
+(SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Prueba`; desde el 2026-12-04 (3.2), también
+`RebajasREQ_Staging_Rebaja` (SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Aplicar_Rebaja`. A `RebajasREQ_Prueba_Destino` no tiene acceso directo: lo escribe
 el SP por encadenamiento de propiedad. No tiene permisos sobre ningún objeto de REQ.
 
 **Destino real** (referencia, no se toca): `dbo.Tbl_Rebaja_Retiro_Equipos` — `Id` (identity), `CONTRATO`, `NUMERO_SERIE`,
