@@ -8,7 +8,8 @@
 --      (50 449 filas, 2026-10-19), un LoteId por ejecución, ArchivoOrigen, CargadoPorUsuario y FilaNumero (desde 2,
 --      como REQ; la app omite las filas vacías, así que si el Excel las tiene en medio el número puede correrse);
 --      IDPERIODO, CANAL y Abono se descartan (P3); #N/D y saldos vacíos quedan igual que en REQ (P5);
---   3) EXEC dbo.Usp_Aplicar_Rebaja (de REQ, sin parámetros; no se modifica).
+--   3) EXEC dbo.Usp_Aplicar_Rebaja (de REQ; no se modifica) solo para esta agencia y este lote. REQ le agregó esos
+--      parámetros el 2026-10-20.
 -- Si algo falla, se deshace todo (también lo de Usp_Aplicar_Rebaja) y el error llega a la app con THROW.
 -- Es idempotente: ejecutarlo dos veces con la misma staging deja lo mismo. Por eso el reintento de la app es seguro.
 --
@@ -66,7 +67,8 @@ BEGIN
         FROM dbo.RebajasREQ_Staging_Rebaja
         WHERE AGENCIA = @Agencia;
 
-        EXEC dbo.Usp_Aplicar_Rebaja;
+        -- Sin parámetros aplicaría las rebajas guardadas de TODAS las agencias, aunque sean viejas
+        EXEC dbo.Usp_Aplicar_Rebaja @Agencia = @Agencia, @LoteId = @Lote;
 
         COMMIT;
     END TRY

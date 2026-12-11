@@ -87,7 +87,11 @@ Así es idempotente: el reintento vuelve a reemplazar la agencia. Para llenar `A
 app le pasa el archivo y el usuario como parámetros: ya está hecho, con `SP_RETIRO_PARAM_ARCHIVO` y
 `SP_RETIRO_PARAM_USUARIO`, vacíos por defecto (el SP de prueba no los recibe).
 
-Lo que hace `dbo.Usp_Aplicar_Rebaja` (sin parámetros; es de REQ, no se toca):
+⚠️ **REQ cambió `Usp_Aplicar_Rebaja` el 2026-10-20** (definición revisada el 2026-12-04): recibe `@Agencia` y `@LoteId`
+(opcionales; sin ellos recorre todas las agencias), cruza por agencia, contrato y serie, y un `saldo` vacío ya no borra
+el de la asignación. Sigue sin devolver `APLICA` a 1. Lo de abajo describe la versión anterior.
+
+Lo que hacía `dbo.Usp_Aplicar_Rebaja` al 2026-10-19 (sin parámetros; es de REQ, no se toca):
 1. Pasa `APLICA` a 0 en `Tbl_Asignacion_Retiro_Equipo` cuando la rebaja trae `APLICA = 0`.
 2. Copia `saldo` de la rebaja a la asignación en las filas con `APLICA = 1`. Esto se agregó el 2026-10-16 a las 20:10.
 

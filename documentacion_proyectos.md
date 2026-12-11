@@ -137,8 +137,9 @@ nombres de entonces:
 | `pruebas/005_prueba_remoto.sql` | `RebajasREQ_Prueba_Staging`, `RebajasREQ_Prueba_Destino`, `sp_RebajasREQ_Prueba`. Con guardas, re-ejecutable, sin `DROP`. |
 | `pruebas/006_limpiar_prueba.sql` | Vacía staging, destino y el historial del usuario `prueba` (DELETE; para repetir la demo). |
 | `pruebas/009_prueba_controlada.sql` | Prueba del SP real (paso 3.3 de `despliegue.md`): reaplica a SMART LEGAL las filas del último Excel que cargó REQ (subido antes a rebajasREQ en modo prueba; el script comprueba que el contenido coincida) y compara el destino y la asignación con un respaldo propio (`RebajasREQ_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
+| `pruebas/011_ensayo_sin_guardar.sql` | **Ejecutado el 2026-12-04, OK.** Ensayo del SP real con el Excel de una agencia (COMSATESA) ya subido en modo prueba; compara con el destino de prueba y **siempre hace ROLLBACK**. Alternativa al `009` cuando REQ no tiene cargado ese mismo Excel. Bloquea tablas de REQ unos segundos: en ventana acordada y con respaldo de menos de 24 h. |
 | `007_staging_real.sql` | **Ejecutado el 2026-12-04 (3.2).** `dbo.RebajasREQ_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
-| `008_sp_real.sql` | **Ejecutado el 2026-12-04 (3.2): SP creado, la app aún no lo usa (modo prueba).** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja`. Requiere respaldo y el OK de REQ. |
+| `008_sp_real.sql` | **Ejecutado el 2026-12-04 (3.2): SP creado, la app aún no lo usa (modo prueba).** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja` solo para esa agencia y ese lote. Requiere respaldo y el OK de REQ. |
 
 **Permisos de `rebajasreq_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `RebajasREQ_Prueba_Staging`
 (SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Prueba`; desde el 2026-12-04 (3.2), también
@@ -175,7 +176,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
 - **SP real propuesto**: copiar lo que hace REQ, en una transacción con `TRY/CATCH`:
   1. `DELETE` de `@Agencia`;
   2. `INSERT` desde la staging, con un `NEWID()` por ejecución como `LoteId`, archivo y usuario;
-  3. `EXEC Usp_Aplicar_Rebaja`.
+  3. `EXEC Usp_Aplicar_Rebaja @Agencia, @LoteId` (parámetros que REQ agregó el 2026-10-20; sin ellos aplica las
+     rebajas guardadas de todas las agencias).
 
   Es idempotente. La app ya puede pasarle el archivo y el usuario (`SP_RETIRO_PARAM_ARCHIVO` y
   `SP_RETIRO_PARAM_USUARIO`, vacíos por defecto).

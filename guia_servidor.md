@@ -226,7 +226,8 @@ Copiar el `.bak` fuera del servidor.
 `backend\sql\000_login_rebajasreq_app.sql`. Antes de correr el `000`, cambiar en la copia local `CAMBIA_ESTA_CLAVE` por
 la clave actual. Esa copia no se commitea. Ya no debe imprimir ningún «Pendiente».
 
-**3.3 Prueba controlada**. Antes, subir a rebajasREQ (modo prueba, usuario `prueba`) el **último Excel que REQ cargó
+**3.3 Prueba controlada**. Hecha el 2026-12-04 con `backend\sql\pruebas\011_ensayo_sin_guardar.sql` (COMSATESA; se
+deshace solo). Lo que sigue es para el `009`, que queda opcional. Antes, subir a rebajasREQ (modo prueba, usuario `prueba`) el **último Excel que REQ cargó
 para SMART LEGAL**. Al 2026-12-03 es `SMART LEGAL_Rebaja_Retiro_equipos_20261202.xlsx` (43 924 filas);
 `Book1.xlsx` ya no coincide.
 Si REQ vuelve a cargar la agencia, el `009` se detiene en el paso 0 y hay que subir el Excel nuevo.
