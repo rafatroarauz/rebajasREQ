@@ -457,10 +457,20 @@ curl.exe -s -o NUL -w "%{http_code}" https://pickupec.duckdns.org/   # REQ sigue
 5. **6.5** Monitoreo:
    - `backend\sql\consultas\monitoreo_cargas.sql` a diario la primera semana;
    - `logs\rebajasreq.log` las primeras 24 h;
-   - tarea que avise si `/api/health` no da 200:
+   - tarea **«rebajasREQ monitor»**, cada 5 minutos como SYSTEM, con `scripts\monitor.ps1`. Revisa el servicio,
+     `/api/health` directo (8001) y por IIS con HTTPS (SNI de `rebajasreq.duckdns.org` contra `127.0.0.1:443`), el
+     certificado que entrega IIS (válido y con 25 días o más: win-acme renueva unos 35 días antes) y el resultado de
+     la tarea de win-acme. Avisa en el registro Application (origen `rebajasREQ`: Error 1 = problema, Información 2 =
+     normalizado) y con un mensaje a quien tenga sesión abierta, solo cuando cambia el estado y cada 24 h mientras
+     siga el problema. El estado queda en `C:\ProgramData\rebajasREQ\monitor_estado.json`.
    ```powershell
-   schtasks /Create /TN "rebajasREQ health" /SC MINUTE /MO 5 /RU SYSTEM /F /TR "powershell -NoProfile -Command \"try { Invoke-WebRequest http://127.0.0.1:8001/api/health -UseBasicParsing -TimeoutSec 10 | Out-Null } catch { Write-EventLog -LogName Application -Source 'rebajasREQ' -EventId 1 -EntryType Error -Message 'rebajasREQ no responde en /api/health' }\""
-   New-EventLog -LogName Application -Source "rebajasREQ"   # una sola vez, antes de la tarea
+   # Probar a mano, sin avisar (debe decir «Sin problemas.»)
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\rebajasREQ\scripts\monitor.ps1 -Prueba
+   # Crear la tarea (como administrador) y ejecutarla una vez
+   schtasks /Create /TN "rebajasREQ monitor" /SC MINUTE /MO 5 /RU SYSTEM /RL HIGHEST /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\apps\rebajasREQ\scripts\monitor.ps1"
+   schtasks /Run /TN "rebajasREQ monitor"
+   # Ver los avisos
+   Get-EventLog -LogName Application -Source rebajasREQ -Newest 10 | Format-List TimeGenerated, EntryType, Message
    ```
 
 ## Reversa

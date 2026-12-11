@@ -23,7 +23,12 @@ de usuarios y etapa 3). Lo aprendido ese día, por si se repite:
 - git no tiene usuario configurado en el servidor: commitear con
   `-c user.name="Rafael" -c user.email="239631214+rafatroarauz@users.noreply.github.com"`.
 
-## Próxima sesión: retomar aquí (estado al 2026-12-04, 22:15 UTC)
+## Próxima sesión: retomar aquí (estado al 2026-12-11, 21:00 UTC)
+**2026-12-11**: comprobado en SSMS que el SP real de la BD es el `008` corregido, que `Usp_Aplicar_Rebaja` sigue como
+el 2026-10-20 (el ensayo vale) y que COMSATESA no se cargó por REQ desde el 2026-10-20. Respaldo COPY_ONLY nuevo
+(`Asignacion_Retiro_eq_20261211_full.bak`, posiciones 1 y 2, la 2 verificada, 20:45 UTC): vale para el 6.0 hasta el
+**2026-12-12 a las 20:45 UTC**; falta copiarlo fuera del servidor. Tarea «rebajasREQ monitor» creada y probada (6.5).
+
 **La app sigue en modo prueba: lo que se sube todavía no llega a REQ.** Los objetos reales están creados (3.2) y el
 ensayo del SP real con COMSATESA salió bien (3.3). Lo siguiente, en orden:
 1. **OK del DBA de REQ** a los cambios que mostró el ensayo. Hoy las agencias le mandan el Excel y él lo carga a mano;
@@ -211,7 +216,8 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       reintento.
 - [ ] **6.4** Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.
       Revisar destino y asignación con las queries del paso 1.4.
-- [ ] **6.5** Monitoreo: tarea programada contra `/api/health`, queries de `AppCargas`, logs las primeras 24 h,
+- [ ] **6.5** Monitoreo: tarea «rebajasREQ monitor» con `scripts/monitor.ps1` (**creada y probada el 2026-12-11**:
+      servicio, `/api/health` directo y por IIS, certificado y win-acme), queries de `AppCargas`, logs las primeras 24 h,
       respaldo de las tablas `App*` y aviso si falla la renovación del certificado (la cuenta ACME no tiene correo y
       Let's Encrypt ya no avisa de vencimientos).
 
