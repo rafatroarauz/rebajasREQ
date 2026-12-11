@@ -114,8 +114,10 @@ Montada en `OPERACIONES-WEB` (Windows Server 2019; SQL Server 2022, 16.0.1000.6,
 
 **App** (desde el 2026-10-20; nombres nuevos desde el 2026-12-03): servicio de Windows `rebajasREQ` (NSSM, cuenta
 `LocalService`, un worker, `127.0.0.1:8001`) desde `C:\apps\rebajasREQ`, con Python 3.13.14 en `C:\Python313` y
-`backend\.env.production` **en modo prueba** (APP_ENV=production, `COOKIE_SECURE=true`,
-`FRONTEND_ORIGIN=https://rebajasreq.duckdns.org`, login `rebajasreq_app`, pero staging y SP `RebajasREQ_Prueba_*`).
+`backend\.env.production` (APP_ENV=production, `COOKIE_SECURE=true`, `FRONTEND_ORIGIN=https://rebajasreq.duckdns.org`,
+login `rebajasreq_app`). **En producción desde el 2026-12-11** (21:27 UTC): staging `RebajasREQ_Staging_Rebaja` y SP
+`sp_RebajasREQ_Aplicar_Rebaja`; hasta entonces, `RebajasREQ_Prueba_*`. Primera carga real: COMSATESA (piloto).
+Monitoreo: tarea «rebajasREQ monitor» (`scripts/monitor.ps1`, cada 5 min).
 Detrás del sitio de IIS `rebajasreq` y la granja de ARR `rebajasreq`, en **`https://rebajasreq.duckdns.org`**, con
 certificado de Let's Encrypt validado por DNS con DuckDNS y renovación programada propia (`win-acme-rebajasreq`,
 cuenta ACME sin correo). Detalle en los pasos 5.2 y R de `guia_servidor.md`. La prueba anterior, que corría con
@@ -139,12 +141,12 @@ nombres de entonces:
 | `pruebas/009_prueba_controlada.sql` | Prueba del SP real (paso 3.3 de `despliegue.md`): reaplica a SMART LEGAL las filas del último Excel que cargó REQ (subido antes a rebajasREQ en modo prueba; el script comprueba que el contenido coincida) y compara el destino y la asignación con un respaldo propio (`RebajasREQ_Prueba_Respaldo_*`); deben quedar iguales salvo lote, archivo y usuario. **Escribe en tablas de REQ** a través del SP real: solo en una ventana acordada, con respaldo de menos de 24 h (lo comprueba). Trae la reversa comentada. |
 | `pruebas/011_ensayo_sin_guardar.sql` | **Ejecutado el 2026-12-04, OK.** Ensayo del SP real con el Excel de una agencia (COMSATESA) ya subido en modo prueba; compara con el destino de prueba y **siempre hace ROLLBACK**. Alternativa al `009` cuando REQ no tiene cargado ese mismo Excel. Bloquea tablas de REQ unos segundos: en ventana acordada y con respaldo de menos de 24 h. |
 | `007_staging_real.sql` | **Ejecutado el 2026-12-04 (3.2).** `dbo.RebajasREQ_Staging_Rebaja`: copia de la staging de prueba, con índice por `AGENCIA`. |
-| `008_sp_real.sql` | **Ejecutado el 2026-12-04 (3.2): SP creado, la app aún no lo usa (modo prueba).** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja` solo para esa agencia y ese lote. Requiere respaldo y el OK de REQ. |
+| `008_sp_real.sql` | **Ejecutado el 2026-12-04 (3.2); la app lo usa desde el 2026-12-11.** `dbo.sp_RebajasREQ_Aplicar_Rebaja @Agencia, @Archivo, @Usuario`: en una transacción, `DELETE` de la agencia, `INSERT` en `Tbl_Rebaja_Retiro_Equipos` (un `LoteId` por carga) y `EXEC Usp_Aplicar_Rebaja` solo para esa agencia y ese lote. Requiere respaldo y el OK de REQ. |
 
-**Permisos de `rebajasreq_app`**: `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE), `RebajasREQ_Prueba_Staging`
-(SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Prueba`; desde el 2026-12-04 (3.2), también
-`RebajasREQ_Staging_Rebaja` (SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Aplicar_Rebaja`. A `RebajasREQ_Prueba_Destino` no tiene acceso directo: lo escribe
-el SP por encadenamiento de propiedad. No tiene permisos sobre ningún objeto de REQ.
+**Permisos de `rebajasreq_app`** (desde el 3.4, 2026-12-11): `AppUsuarios` y `AppCargas` (SELECT/INSERT/UPDATE),
+`RebajasREQ_Staging_Rebaja` (SELECT/INSERT/DELETE) y EXECUTE en `sp_RebajasREQ_Aplicar_Rebaja`. Los permisos de prueba
+(`RebajasREQ_Prueba_Staging` y `sp_RebajasREQ_Prueba`) se quitaron y la clave se rotó. El SP escribe en las tablas de REQ
+por encadenamiento de propiedad (todo es de `dbo`): no tiene permisos directos sobre ningún objeto de REQ.
 
 **Destino real** (referencia, no se toca): `dbo.Tbl_Rebaja_Retiro_Equipos` — `Id` (identity), `CONTRATO`, `NUMERO_SERIE`,
 `TIPO` (NOT NULL), `ESTADO_PRODUCTO`, `TIPO_MORA`, `APLICA` (bit, NOT NULL), `PAGO` (bit), `FECHA_PAGO` (date),
@@ -222,13 +224,8 @@ para los campos bit/fecha/float y el SP hace la conversión.
 
   Las mejoras a `Usp_Aplicar_Rebaja`, agregar columnas al destino y renovar el certificado de REQ quedan fuera.
 
-**Avance y pendientes** (2026-10-20): ~70 % del plan hecho. El código está terminado y los scripts SQL reales están
-escritos, pero sin ejecutar. Lo que falta, en orden y con quién lo hace, está en el plan de
-[despliegue.md](despliegue.md) (etapas 1 a 6); las decisiones, en [preguntas_req.md](preguntas_req.md).
-La etapa 1 (desde local) está hecha: [resumen_req.md](resumen_req.md) para REQ y [guia_servidor.md](guia_servidor.md)
-con los comandos del servidor. Hosting (2026-10-20): en modo prueba está terminado (etapa 4 y pasos 5.0 a 5.3).
-rebajasREQ responde en `https://rebajasreq.duckdns.org` y la carga de prueba dio OK. Sigue pendiente pasarle el resumen a REQ, acordar la ventana y hacer
-el respaldo completo de la BD (paso 3.1 de la guía).
+**Avance y pendientes** (2026-12-11): **en producción**, con el piloto de COMSATESA. Lo que queda (usuarios reales,
+seguimiento del piloto y monitoreo a mano) está en «En producción» de [despliegue.md](despliegue.md).
 
 **Fuera de git (por diseño)**: `backend/.env`, la copia local del `000` con la clave real, los Excel de prueba
 (`*.xlsx`) y `.claude/` (reporte regenerado por la herramienta de Claude Code).

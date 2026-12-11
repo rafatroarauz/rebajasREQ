@@ -23,47 +23,41 @@ de usuarios y etapa 3). Lo aprendido ese día, por si se repite:
 - git no tiene usuario configurado en el servidor: commitear con
   `-c user.name="Rafael" -c user.email="239631214+rafatroarauz@users.noreply.github.com"`.
 
-## Próxima sesión: retomar aquí (estado al 2026-12-11, 21:00 UTC)
-**2026-12-11**: comprobado en SSMS que el SP real de la BD es el `008` corregido, que `Usp_Aplicar_Rebaja` sigue como
-el 2026-10-20 (el ensayo vale) y que COMSATESA no se cargó por REQ desde el 2026-10-20. Respaldo COPY_ONLY nuevo
-(`Asignacion_Retiro_eq_20261211_full.bak`, posiciones 1 y 2, la 2 verificada, 20:45 UTC): vale para el 6.0 hasta el
-**2026-12-12 a las 20:45 UTC**; falta copiarlo fuera del servidor. Tarea «rebajasREQ monitor» creada y probada (6.5).
+## En producción desde el 2026-12-11 (21:27 UTC): estado y pendientes
+**rebajasREQ ya escribe en REQ.** `.env.production` apunta a `RebajasREQ_Staging_Rebaja` y
+`sp_RebajasREQ_Aplicar_Rebaja` (con `@Archivo` y `@Usuario`); la versión en modo prueba quedó en
+`backend\.env.production.prueba` (fuera de git; su clave ya no sirve tras el 3.4). Lo que se hizo ese día, en orden:
+1. SSMS: el SP real de la BD es el `008` corregido; `Usp_Aplicar_Rebaja` sin cambios desde el 2026-10-20 (el ensayo
+   valía); COMSATESA sin cargas por REQ desde el 2026-10-20.
+2. Respaldo COPY_ONLY `Asignacion_Retiro_eq_20261211_full.bak` (posiciones 1 y 2, la 2 verificada, 20:45 UTC).
+3. Tarea «rebajasREQ monitor» (6.5) creada y probada.
+4. OK del DBA de REQ (Enmanuel), que siguió la carga en vivo. `prueba` desactivado, `.env.production` a los objetos
+   reales y reinicio (6.0).
+5. Carga real con `admin`: `COMSATESA_Rebaja_Retiro_equipos_20261209.xlsx`, 5 782 filas, OK, SP de 787 ms
+   (`AppCargas` 14). En `Tbl_Rebaja_Retiro_Equipos`: un lote (`5977A86C-11B4-4E0F-8E54-81CDDBAC5E5B`), `FilaNumero`
+   de 2 a 5 783, archivo y usuario `admin`; reemplazó las 6 991 filas del 2026-10-20. Asignación de COMSATESA: 5 782
+   equipos, 5 754 con `APLICA = 1`, saldo 12 189 293,77. El DBA aprobó el resultado (6.3 y arranque del 6.4).
+6. 6.1: `006` ejecutado y borrada la carga 13 de `AppCargas` (`admin`, hecha en modo prueba el 2026-12-04, nunca llegó
+   a REQ). Solo queda la 14.
+7. 3.4: clave nueva y REVOKE de prueba. **Incidente**: el `ALTER LOGIN` no se ejecutó, la app arrancó con la clave
+   nueva y el login se **bloqueó** a los 3 intentos (`CHECK_POLICY`). Se paró el servicio, se aplicó en SQL la clave
+   del `.env` con `ALTER LOGIN ... WITH PASSWORD = N'...' UNLOCK` y se volvió a arrancar. Para otra rotación: primero
+   el `ALTER LOGIN` (comprobar `LOGINPROPERTY(..., 'PasswordLastSetTime')`) y recién después el `.env` y el reinicio.
+   Permisos finales de `rebajasreq_app` (10): `AppCargas` y `AppUsuarios` (SELECT, INSERT, UPDATE),
+   `RebajasREQ_Staging_Rebaja` (SELECT, INSERT, DELETE) y EXECUTE en `sp_RebajasREQ_Aplicar_Rebaja`.
 
-**La app sigue en modo prueba: lo que se sube todavía no llega a REQ.** Los objetos reales están creados (3.2) y el
-ensayo del SP real con COMSATESA salió bien (3.3). Lo siguiente, en orden:
-1. **OK del DBA de REQ** a los cambios que mostró el ensayo. Hoy las agencias le mandan el Excel y él lo carga a mano;
-   rebajasREQ automatiza ese paso. El piloto empieza con **COMSATESA** (antes, SMART LEGAL): el DBA no ha cargado su
-   Excel del 2026-12-04 porque el responsable le avisó que lo subiría por rebajasREQ. Preguntarle si después de cargar
-   hace algún otro paso a mano.
-2. **6.0**: respaldo de menos de 24 h, `.env.production` a los objetos reales y reiniciar. Desde ahí, **cualquier**
-   Excel que se suba cambia REQ: desactivar antes el usuario `prueba` y no subir archivos de prueba.
-3. Volver a subir `COMSATESA_Rebaja_Retiro_equipos_20261204.xlsx` (5 845 filas) o uno más nuevo: lo cargado en modo
-   prueba no se pasa solo. Revisar con `consultas/revision_piloto.sql`.
-4. 6.1 a 6.5 y el 3.4.
+**Pendientes**:
+- **6.2** usuarios reales (por ahora carga solo `admin`).
+- **6.4** piloto: COMSATESA solo se carga por rebajasREQ (el DBA no la carga a mano). Decidir con el DBA cuándo se suma
+  otra agencia.
+- **6.5** a mano: `logsebajasreq.log` las primeras 24 h y `consultas/monitoreo_cargas.sql` a diario la primera semana.
+- Copiar fuera del servidor los `.bak` del 2026-12-04 y del 2026-12-11.
+- `git push` pendiente: el 2026-12-11 GitHub respondió «Repository not found» (credencial vencida del Git Credential
+  Manager; borrarla con `git credential reject` y volver a iniciar sesión).
 
-**Ensayo del 2026-12-04** (`pruebas/011_ensayo_sin_guardar.sql`, siempre hace ROLLBACK): 5 845 filas, un lote, SP de
-2,6 s, sin diferencias con el SP de prueba. En la asignación solo cambiaría COMSATESA: 209 equipos pasan a `APLICA = 0`
-y el saldo total baja de 23 855 765,94 a 12 235 931,99 (la suma de su Excel). El primer intento también cambiaba EDATEL,
-RESUELVA y SICOSA con rebajas del 2026-10-20: REQ le agregó `@Agencia` y `@LoteId` a `Usp_Aplicar_Rebaja` el 2026-10-20
-y el `008` lo llamaba sin ellos. Corregido y vuelto a ejecutar el mismo día.
-
-**Paso C (3.2)**: los GRANT de los objetos reales se aplicaron a mano (no se confirmó si el `000` no se corrió o si la
-copia local es anterior al bloque «Producción (007/008)»). Antes del 3.4, comprobar que la copia local trae ese bloque.
-
-**Respaldo**: COPY_ONLY verificado del 2026-12-04 a las 21:56 UTC (`Asignacion_Retiro_eq_20261204_full.bak`, en la carpeta
-de respaldos por defecto). Falta copiarlo fuera del servidor. Sirve como respaldo de menos de 24 h hasta el 2026-12-05.
-Para revisarlo de nuevo (solo lectura):
-```sql
-USE [Asignacion_Retiro_eq];
-SELECT TOP 3 backup_start_date, backup_finish_date, type, is_copy_only
-FROM msdb.dbo.backupset WHERE database_name = N'Asignacion_Retiro_eq' ORDER BY backup_finish_date DESC;
-SELECT ArchivoOrigen, CargadoPorUsuario, MIN(Fecha_Carga_UTC) carga_utc, COUNT(*) filas, COUNT(DISTINCT LoteId) lotes
-FROM dbo.Tbl_Rebaja_Retiro_Equipos WHERE AGENCIA = N'SMART LEGAL' GROUP BY ArchivoOrigen, CargadoPorUsuario;
-SELECT COUNT(*) filas_staging_prueba FROM dbo.RebajasREQ_Prueba_Staging WHERE AGENCIA = N'SMART LEGAL';
-SELECT OBJECT_ID(N'dbo.RebajasREQ_Staging_Rebaja') staging_real, OBJECT_ID(N'dbo.sp_RebajasREQ_Aplicar_Rebaja') sp_real,
-       OBJECT_ID(N'dbo.RebajasREQ_Prueba_Respaldo_Rebaja') resp_rebaja,
-       OBJECT_ID(N'dbo.RebajasREQ_Prueba_Respaldo_Asignacion') resp_asig;
-```
+**Ensayo del 2026-12-04** (`pruebas/011_ensayo_sin_guardar.sql`, siempre hace ROLLBACK): 5 845 filas, un lote, sin
+diferencias con el SP de prueba; solo cambiaba COMSATESA. El primer intento también cambiaba EDATEL, RESUELVA y SICOSA:
+REQ le agregó `@Agencia` y `@LoteId` a `Usp_Aplicar_Rebaja` el 2026-10-20 y el `008` lo llamaba sin ellos (corregido).
 
 ## Avance al 2026-10-20 (estimado; al 2026-12-03 ver «Próxima sesión»)
 Cada etapa pesa según el esfuerzo y el riesgo hasta el piloto en producción; «Después de salir» no cuenta.
@@ -164,7 +158,7 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       Después hace un respaldo propio, ejecuta el SP como `rebajasreq_app`, mide la duración y verifica destino y
       asignación sin diferencias, un solo `LoteId` y `FilaNumero` desde 2. El responsable pega el resultado en el chat
       y Claude lo revisa.
-- [ ] **3.4** Rotar la contraseña de `rebajasreq_app` y quitar los permisos de prueba (REVOKE comentados en el `000`).
+- [x] **3.4** (2026-12-11; ver «En producción») Rotar la contraseña de `rebajasreq_app` y quitar los permisos de prueba (REVOKE comentados en el `000`).
 
 ## Etapa 4 — Servidor (Responsable, con la guía del paso 1.2)
 - [x] **4.1** (2026-10-20) Crear `C:\apps\rebajasREQ` (hoy la prueba corre desde `C:\briefREQ\briefingREQ-main`) y clonar el repo
@@ -207,14 +201,15 @@ Decididas el 2026-10-19 por el responsable: se adoptan las recomendaciones de [p
       renovación programada.
 
 ## Etapa 6 — Puesta en marcha
-- [ ] **6.0** Pasar `.env.production` a los objetos reales y reiniciar el servicio (después de 3.1–3.3; ver
+- [x] **6.0** (2026-12-11 21:27 UTC) Pasar `.env.production` a los objetos reales y reiniciar el servicio (después de 3.1–3.3; ver
       [guia_servidor.md](guia_servidor.md)), y luego hacer el 3.4.
-- [ ] **6.1** Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `RebajasREQ_Prueba_*`.
+- [x] **6.1** (2026-12-11; los objetos `RebajasREQ_Prueba_*` se dejan) Vaciar los datos de prueba (`006_limpiar_prueba.sql`) y decidir si se borran los objetos `RebajasREQ_Prueba_*`.
 - [ ] **6.2** Crear el usuario `admin` (`python -m scripts.create_user admin`, una vez; **hecho el 2026-12-03**) y,
       desde la pantalla **Usuarios** de la app, los usuarios reales; desactivar el usuario `prueba`.
-- [ ] **6.3** Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su
+- [x] **6.3** (2026-12-11, con la carga real de COMSATESA; el fallo del SP y su reintento no se
+      probaron en producción; los cubren los tests) Prueba de humo: `/api/health` → login → vista previa → carga → SP → historial, más un fallo del SP y su
       reintento.
-- [ ] **6.4** Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.
+- [ ] **6.4** (en curso desde el 2026-12-11, con **COMSATESA**) Piloto con SMART LEGAL en una ventana acordada; esa agencia deja de cargarse por REQ mientras dure.
       Revisar destino y asignación con las queries del paso 1.4.
 - [ ] **6.5** Monitoreo: tarea «rebajasREQ monitor» con `scripts/monitor.ps1` (**creada y probada el 2026-12-11**:
       servicio, `/api/health` directo y por IIS, certificado y win-acme), queries de `AppCargas`, logs las primeras 24 h,
