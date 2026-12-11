@@ -47,7 +47,8 @@ de usuarios y etapa 3). Lo aprendido ese día, por si se repite:
    `RebajasREQ_Staging_Rebaja` (SELECT, INSERT, DELETE) y EXECUTE en `sp_RebajasREQ_Aplicar_Rebaja`.
 
 **Pendientes**:
-- **6.2** usuarios reales (por ahora carga solo `admin`).
+- **6.2** usuarios reales: solo Cobranza carga (confirmado el 2026-12-11; no se restringe por agencia). El encargado,
+  con `admin`, creará dos usuarios más desde la pantalla Usuarios.
 - **6.4** piloto: COMSATESA solo se carga por rebajasREQ (el DBA no la carga a mano). Decidir con el DBA cuándo se suma
   otra agencia.
 - **6.5** a mano: `logsebajasreq.log` las primeras 24 h y `consultas/monitoreo_cargas.sql` a diario la primera semana.
